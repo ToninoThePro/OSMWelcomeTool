@@ -1,6 +1,7 @@
 package com.antoninofaro.welcometool.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -30,17 +31,17 @@ import androidx.navigation.toRoute
 import com.antoninofaro.welcometool.data.model.ChangesetUiModel
 import com.antoninofaro.welcometool.data.model.OsmUser
 import com.antoninofaro.welcometool.domain.UserAnalysis
-import com.antoninofaro.welcometool.ui.screens.ChangesetDetailScreen
-import com.antoninofaro.welcometool.ui.screens.ChangesetListScreen
-import com.antoninofaro.welcometool.ui.screens.ChangesetsViewModel
-import com.antoninofaro.welcometool.ui.screens.LicensesScreen
-import com.antoninofaro.welcometool.ui.screens.MainViewModel
-import com.antoninofaro.welcometool.ui.screens.OnboardingScreen
-import com.antoninofaro.welcometool.ui.screens.SettingsScreen
-import com.antoninofaro.welcometool.ui.screens.SettingsViewModel
-import com.antoninofaro.welcometool.ui.screens.UserDetailScreen
-import com.antoninofaro.welcometool.ui.screens.UserListScreen
-import com.antoninofaro.welcometool.ui.screens.UserUiModel
+import com.antoninofaro.welcometool.ui.screens.changesets.ChangesetDetailScreen
+import com.antoninofaro.welcometool.ui.screens.changesets.ChangesetListScreen
+import com.antoninofaro.welcometool.ui.screens.changesets.ChangesetsViewModel
+import com.antoninofaro.welcometool.ui.screens.licenses.LicensesScreen
+import com.antoninofaro.welcometool.ui.screens.onboarding.OnboardingScreen
+import com.antoninofaro.welcometool.ui.screens.settings.SettingsScreen
+import com.antoninofaro.welcometool.ui.screens.settings.SettingsViewModel
+import com.antoninofaro.welcometool.ui.screens.userdetail.UserDetailScreen
+import com.antoninofaro.welcometool.ui.screens.userlist.MainViewModel
+import com.antoninofaro.welcometool.ui.screens.userlist.UserListScreen
+import com.antoninofaro.welcometool.ui.screens.userlist.UserUiModel
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -57,6 +58,9 @@ data class ChangesetDetailRoute(val changesetId: Long)
 
 @Serializable
 object SettingsRoute
+
+@Serializable
+object NotificationSettingsRoute
 
 @Serializable
 object LicensesRoute
@@ -166,7 +170,8 @@ fun AppNavigation(
                         viewModel.refreshUser(userId, force = false)
                     }
 
-                    val recentChangesets = remember { mutableStateOf<List<ChangesetUiModel>>(emptyList()) }
+                    val recentChangesets =
+                        remember { mutableStateOf<List<ChangesetUiModel>>(emptyList()) }
                     LaunchedEffect(userId) {
                         recentChangesets.value = viewModel.getRecentChangesetsForUser(userId)
                     }
@@ -214,16 +219,32 @@ fun AppNavigation(
         composable<ChangesetDetailRoute> { backStackEntry ->
             val route: ChangesetDetailRoute = backStackEntry.toRoute()
             val changesetId = route.changesetId
-            
+
             val uiState by changesetsViewModel.uiState.collectAsStateWithLifecycle()
             val changeset = uiState.changesets.find { it.entity.id == changesetId }
-            
+
             if (changeset != null) {
                 LaunchedEffect(changesetId) {
-                    changesetsViewModel.loadChangesetElements(changesetId)
-                    changesetsViewModel.refreshOsmchaDetails(changesetId)
+                    val entity = changeset.entity
+                    val isStale = System.currentTimeMillis() - entity.lastUpdated > 60_000L
+                    if (entity.open) {
+                        // An open changeset can still change: refresh it unless just fetched
+                        if (!entity.isOsmchaChecked || isStale) {
+                            changesetsViewModel.refreshChangesetDetails(changesetId)
+                        }
+                    } else {
+                        val hasCounts = entity.createCount > 0 ||
+                            entity.modifyCount > 0 ||
+                            entity.deleteCount > 0
+                        if (!hasCounts && uiState.selectedChangesetElements == null) {
+                            changesetsViewModel.loadChangesetElements(changesetId)
+                        }
+                        if (!entity.isOsmchaChecked) {
+                            changesetsViewModel.refreshOsmchaDetails(changesetId)
+                        }
+                    }
                 }
-                
+
                 ChangesetDetailScreen(
                     uiModel = changeset,
                     elements = uiState.selectedChangesetElements,
@@ -234,6 +255,15 @@ fun AppNavigation(
                     },
                     onExpandElements = {
                         changesetsViewModel.loadChangesetElements(changesetId)
+                    },
+                    onOsmchaRefresh = {
+                        changesetsViewModel.refreshOsmchaDetails(changesetId)
+                    },
+                    isRefreshing = uiState.isDetailRefreshing,
+                    onRefresh = {
+                        if (changeset.entity.open) {
+                            changesetsViewModel.refreshChangesetDetails(changesetId)
+                        }
                     }
                 )
             } else {
@@ -247,7 +277,15 @@ fun AppNavigation(
             SettingsScreen(
                 viewModel = settingsViewModel,
                 onNavigateUp = { navController.navigateUp() },
-                onNavigateToLicenses = { navController.navigate(LicensesRoute) }
+                onNavigateToLicenses = { navController.navigate(LicensesRoute) },
+                onNavigateToNotificationSettings = { navController.navigate(NotificationSettingsRoute) }
+            )
+        }
+
+        composable<NotificationSettingsRoute> {
+            com.antoninofaro.welcometool.ui.screens.settings.NotificationSettingsScreen(
+                viewModel = settingsViewModel,
+                onNavigateUp = { navController.navigateUp() }
             )
         }
 
@@ -272,7 +310,7 @@ fun MainHome(
     val nestedNavController = rememberNavController()
     val navBackStackEntry by nestedNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "mappers"
-    
+
     LaunchedEffect(deepLinkChangesetsTab) {
         if (deepLinkChangesetsTab) {
             nestedNavController.navigate("changesets") {
@@ -284,6 +322,8 @@ fun MainHome(
     }
 
     Scaffold(
+        // Nested screens handle the status bar inset in their own TopAppBar
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -296,7 +336,9 @@ fun MainHome(
                     onClick = {
                         if (currentRoute != "mappers") {
                             nestedNavController.navigate("mappers") {
-                                popUpTo(nestedNavController.graph.startDestinationId) { saveState = true }
+                                popUpTo(nestedNavController.graph.startDestinationId) {
+                                    saveState = true
+                                }
                                 launchSingleTop = true
                                 restoreState = true
                             }
@@ -304,13 +346,20 @@ fun MainHome(
                     }
                 )
                 NavigationBarItem(
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Changesets") },
+                    icon = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.List,
+                            contentDescription = "Changesets"
+                        )
+                    },
                     label = { Text("Changesets") },
                     selected = currentRoute.startsWith("changesets"),
                     onClick = {
                         if (!currentRoute.startsWith("changesets")) {
                             nestedNavController.navigate("changesets") {
-                                popUpTo(nestedNavController.graph.startDestinationId) { saveState = true }
+                                popUpTo(nestedNavController.graph.startDestinationId) {
+                                    saveState = true
+                                }
                                 launchSingleTop = true
                                 restoreState = true
                             }

@@ -27,10 +27,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antoninofaro.welcometool.ui.navigation.AppNavigation
-import com.antoninofaro.welcometool.ui.screens.ChangesetsViewModel
-import com.antoninofaro.welcometool.ui.screens.MainViewModel
-import com.antoninofaro.welcometool.ui.screens.SettingsViewModel
+import com.antoninofaro.welcometool.ui.screens.changesets.ChangesetsViewModel
+import com.antoninofaro.welcometool.ui.screens.settings.SettingsViewModel
+import com.antoninofaro.welcometool.ui.screens.userlist.MainViewModel
 import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
+import com.antoninofaro.welcometool.utils.WorkerUtils
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -42,9 +43,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         val deepLinkChangesetId = intent?.getStringExtra("DEEP_LINK_CHANGESET_ID")
-        val deepLinkChangesetsTab = intent?.getBooleanExtra("DEEP_LINK_CHANGESETS_TAB", false) ?: false
+        val deepLinkChangesetsTab =
+            intent?.getBooleanExtra("DEEP_LINK_CHANGESETS_TAB", false) ?: false
         val deepLinkUserId = intent?.getStringExtra("DEEP_LINK_USER_ID")
 
         setContent {
@@ -61,8 +63,12 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = settings.dynamicColor
             ) {
 
-                LaunchedEffect(settings.isOnboardingCompleted, settings.autoRefresh, settings.autoRefreshInterval) {
-                    com.antoninofaro.welcometool.utils.WorkerUtils.scheduleOsmSyncWorker(
+                LaunchedEffect(
+                    settings.isOnboardingCompleted,
+                    settings.autoRefresh,
+                    settings.autoRefreshInterval
+                ) {
+                    WorkerUtils.scheduleOsmSyncWorker(
                         context,
                         settings.autoRefreshInterval,
                         settings.autoRefresh && settings.isOnboardingCompleted
@@ -75,16 +81,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val permissionLauncher =
-                    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     var showRationale by remember { mutableStateOf(false) }
                     var permissionRequestAttempted by rememberSaveable { mutableStateOf(false) }
                     LaunchedEffect(settings.isOnboardingCompleted, settings.showNotifications) {
-                        if (!permissionRequestAttempted && settings.isOnboardingCompleted && settings.showNotifications) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                                showRationale = true
-                            }
+                        val isGranted = context.checkSelfPermission(
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!permissionRequestAttempted &&
+                            settings.isOnboardingCompleted &&
+                            settings.showNotifications &&
+                            !isGranted
+                        ) {
+                            showRationale = true
                             permissionRequestAttempted = true
                         }
                     }
@@ -96,14 +108,14 @@ class MainActivity : ComponentActivity() {
                             confirmButton = {
                                 TextButton(onClick = {
                                     showRationale = false
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    permissionLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    )
                                 }) { Text(stringResource(R.string.ok_btn)) }
                             },
                             dismissButton = {
                                 TextButton(onClick = { showRationale = false }) {
-                                    Text(
-                                        stringResource(R.string.not_now_btn)
-                                    )
+                                    Text(stringResource(R.string.not_now_btn))
                                 }
                             }
                         )
@@ -115,16 +127,16 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     if (settings.isLoaded) {
-                    AppNavigation(
-                        viewModel,
-                        settingsViewModel,
-                        changesetsViewModel,
-                        settings.isOnboardingCompleted,
-                        deepLinkChangesetId,
-                        deepLinkChangesetsTab,
-                        deepLinkUserId
-                    )
-                }
+                        AppNavigation(
+                            viewModel,
+                            settingsViewModel,
+                            changesetsViewModel,
+                            settings.isOnboardingCompleted,
+                            deepLinkChangesetId,
+                            deepLinkChangesetsTab,
+                            deepLinkUserId
+                        )
+                    }
                 }
             }
         }

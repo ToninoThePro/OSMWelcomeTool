@@ -4,7 +4,12 @@ import com.antoninofaro.welcometool.BuildConfig
 import com.antoninofaro.welcometool.data.network.NominatimApiService
 import com.antoninofaro.welcometool.data.network.OsmApiService
 import com.antoninofaro.welcometool.data.network.OsmChaService
+import com.antoninofaro.welcometool.data.network.interceptor.NominatimCacheControlInterceptor
+import com.antoninofaro.welcometool.data.network.interceptor.OsmCacheControlInterceptor
+import com.antoninofaro.welcometool.data.network.interceptor.OsmChaCacheControlInterceptor
+import com.antoninofaro.welcometool.data.network.interceptor.RateLimitInterceptor
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
+import com.antoninofaro.welcometool.utils.NetworkStats
 import com.antoninofaro.welcometool.utils.TokenMasker
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
@@ -52,7 +57,8 @@ object NetworkModule {
             .addInterceptor { chain ->
                 val originalRequest = chain.request()
                 if (BuildConfig.DEBUG && originalRequest.url.encodedPath.contains("changesets")) {
-                    Timber.tag("OsmChangesetQuery").d("Final URL for /changesets query: %s", originalRequest.url)
+                    Timber.tag("OsmChangesetQuery")
+                        .d("Final URL for /changesets query: %s", originalRequest.url)
                 }
                 val request = originalRequest.newBuilder()
                     .header(
@@ -64,6 +70,13 @@ object NetworkModule {
             }
 
         if (BuildConfig.DEBUG) {
+            // Network interceptor: counts only requests that really hit the servers, not cache hits.
+            builder.addNetworkInterceptor { chain ->
+                val request = chain.request()
+                NetworkStats.record(request.url.host)
+                Timber.tag("Network").d("%s %s", request.method, request.url)
+                chain.proceed(request)
+            }
             val loggingInterceptor = HttpLoggingInterceptor { message ->
                 // Basic redaction for the log message itself if it contains headers
                 val maskedMessage =
@@ -77,7 +90,7 @@ object NetworkModule {
 
                 Timber.tag("OkHttp").v(maskedMessage)
             }.apply {
-                level = HttpLoggingInterceptor.Level.HEADERS
+                level = HttpLoggingInterceptor.Level.BODY
             }
             builder.addInterceptor(loggingInterceptor)
         }
