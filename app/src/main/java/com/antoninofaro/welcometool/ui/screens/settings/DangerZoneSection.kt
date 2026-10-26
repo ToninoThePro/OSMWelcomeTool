@@ -32,7 +32,7 @@ fun DangerZoneSection(
     onShowResetDialog: () -> Unit
 ) {
     val isExpanded = "danger" in expandedSections
-    
+
     ExpandableSettingsSection(
         icon = Icons.Default.Warning,
         title = stringResource(R.string.danger_zone_section),

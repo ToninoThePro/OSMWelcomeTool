@@ -30,23 +30,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.antoninofaro.welcometool.R
-import com.antoninofaro.welcometool.ui.screens.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CacheSection(
+fun StorageAndExportSection(
     viewModel: SettingsViewModel,
     expandedSections: Set<String>,
     onToggle: (String) -> Unit,
     onShowClearCacheDialog: () -> Unit
 ) {
-    val isExpanded = "cache" in expandedSections
-    
+    val isExpanded = "storage" in expandedSections
+
     ExpandableSettingsSection(
         icon = Icons.Default.Storage,
         title = stringResource(R.string.cache_section),
         isExpanded = isExpanded,
-        onToggle = { onToggle("cache") }
+        onToggle = { onToggle("storage") }
     ) {
         DisposableEffect(Unit) {
             viewModel.startCacheSizeCalculation()
@@ -58,7 +57,6 @@ fun CacheSection(
         val cacheSizes by viewModel.cacheSizes.collectAsState()
         val isCalculatingSizes by viewModel.isCalculatingSizes.collectAsState()
 
-        // SEZIONE CACHE
         Text(
             text = stringResource(R.string.cache_desc),
             style = MaterialTheme.typography.bodySmall,
@@ -81,7 +79,10 @@ fun CacheSection(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (isCalculatingSizes || currentCacheSizes == null) {
-                    Text(stringResource(R.string.calculating), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.calculating),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 } else {
                     Text(
                         formatSize(currentCacheSizes.totalHttpCacheSize),
@@ -96,7 +97,11 @@ fun CacheSection(
                 enabled = (currentCacheSizes?.totalHttpCacheSize ?: 0L) > 0L,
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(stringResource(R.string.clear_btn))
             }
@@ -120,7 +125,10 @@ fun CacheSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    if (isCalculatingSizes || currentCacheSizes == null) "..." else stringResource(R.string.count_users, currentCacheSizes.userCount),
+                    if (isCalculatingSizes || currentCacheSizes == null) "..." else stringResource(
+                        R.string.count_users,
+                        currentCacheSizes.userCount
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )
@@ -138,7 +146,10 @@ fun CacheSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    if (isCalculatingSizes || currentCacheSizes == null) "..." else stringResource(R.string.count_welcomed, currentCacheSizes.welcomedCount),
+                    if (isCalculatingSizes || currentCacheSizes == null) "..." else stringResource(
+                        R.string.count_welcomed,
+                        currentCacheSizes.welcomedCount
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )
@@ -155,7 +166,12 @@ fun CacheSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilledTonalButton(
-                onClick = { viewModel.exportWelcomedUsers(context, SettingsViewModel.ExportFormat.CSV) },
+                onClick = {
+                    viewModel.exportWelcomedUsers(
+                        context,
+                        SettingsViewModel.ExportFormat.CSV
+                    )
+                },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 enabled = (currentCacheSizes?.welcomedCount ?: 0) > 0
@@ -163,7 +179,12 @@ fun CacheSection(
                 Text(stringResource(R.string.export_welcomed_csv))
             }
             FilledTonalButton(
-                onClick = { viewModel.exportWelcomedUsers(context, SettingsViewModel.ExportFormat.JSON) },
+                onClick = {
+                    viewModel.exportWelcomedUsers(
+                        context,
+                        SettingsViewModel.ExportFormat.JSON
+                    )
+                },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 enabled = (currentCacheSizes?.welcomedCount ?: 0) > 0
@@ -178,5 +199,9 @@ private fun formatSize(sizeBytes: Long): String {
     if (sizeBytes <= 0) return "0 B"
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     val digitGroups = (Math.log10(sizeBytes.toDouble()) / Math.log10(1024.0)).toInt()
-    return String.format("%.1f %s", sizeBytes / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])
+    return String.format(
+        "%.1f %s",
+        sizeBytes / Math.pow(1024.0, digitGroups.toDouble()),
+        units[digitGroups]
+    )
 }

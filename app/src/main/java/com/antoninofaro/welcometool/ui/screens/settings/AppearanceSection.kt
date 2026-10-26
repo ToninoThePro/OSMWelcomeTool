@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.antoninofaro.welcometool.R
 import com.antoninofaro.welcometool.data.repository.AppSettings
-import com.antoninofaro.welcometool.ui.screens.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,7 +29,7 @@ fun AppearanceSection(
     onToggle: (String) -> Unit
 ) {
     val isExpanded = "appearance" in expandedSections
-    
+
     ExpandableSettingsSection(
         icon = Icons.Default.Palette,
         title = stringResource(R.string.appearance_section),
