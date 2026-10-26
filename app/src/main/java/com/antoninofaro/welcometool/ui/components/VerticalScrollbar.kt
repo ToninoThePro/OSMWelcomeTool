@@ -36,24 +36,66 @@ fun VerticalScrollbar(
 ) {
     val scope = rememberCoroutineScope()
 
-    val totalItemCount by remember {
+    val totalItemsCount by remember {
         derivedStateOf { listState.layoutInfo.totalItemsCount }
     }
 
-    if (totalItemCount <= 0) return
+    if (totalItemsCount <= 0) return
 
-    val firstVisibleIndex by remember {
-        derivedStateOf { listState.firstVisibleItemIndex }
-    }
-
-    val visibleItemCount by remember {
-        derivedStateOf { listState.layoutInfo.visibleItemsInfo.size }
-    }
-
+    // Utilizziamo un calcolo basato su percentuali assolute
+    // senza fare affidamento sulle dimensioni dell'elemento in cima
+    // che possono causare sfarfallii se gli elementi hanno altezze dinamiche
     val progress by remember {
         derivedStateOf {
-            if (totalItemCount <= visibleItemCount || totalItemCount <= 1) 0f
-            else firstVisibleIndex.toFloat() / (totalItemCount - visibleItemCount).coerceAtLeast(1)
+            val layoutInfo = listState.layoutInfo
+            val totalItems = layoutInfo.totalItemsCount
+            
+            if (totalItems == 0) {
+                0f
+            } else {
+                val firstVisibleItemIndex = listState.firstVisibleItemIndex
+                val firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset
+                val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                
+                // Stima l'altezza media degli elementi basandosi sugli elementi visibili
+                val visibleItems = layoutInfo.visibleItemsInfo
+                val estimatedItemHeight = if (visibleItems.isNotEmpty()) {
+                    visibleItems.map { it.size }.average().toFloat()
+                } else {
+                    1f
+                }
+                
+                // Calcola lo scroll totale stimato in pixel
+                val estimatedTotalScroll = (totalItems * estimatedItemHeight) - viewportHeight
+                
+                if (estimatedTotalScroll <= 0) {
+                    0f
+                } else {
+                    // Calcola la posizione di scroll corrente in pixel
+                    val currentScrollPosition = (firstVisibleItemIndex * estimatedItemHeight) + firstVisibleItemScrollOffset
+                    
+                    // Ritorna la percentuale di completamento dello scroll
+                    (currentScrollPosition / estimatedTotalScroll).coerceIn(0f, 1f)
+                }
+            }
+        }
+    }
+
+    val visibleFraction by remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val totalItems = layoutInfo.totalItemsCount
+            val visibleItems = layoutInfo.visibleItemsInfo
+            
+            if (totalItems == 0 || visibleItems.isEmpty()) {
+                1f
+            } else {
+                val viewportHeight = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
+                val estimatedItemHeight = visibleItems.map { it.size }.average().toFloat()
+                val estimatedTotalHeight = totalItems * estimatedItemHeight
+                
+                if (estimatedTotalHeight <= 0f) 1f else (viewportHeight / estimatedTotalHeight).coerceIn(0f, 1f)
+            }
         }
     }
 
@@ -61,19 +103,19 @@ fun VerticalScrollbar(
         modifier = modifier
             .width(20.dp)
             .fillMaxHeight()
-            .pointerInput(totalItemCount) {
+            .pointerInput(totalItemsCount) {
                 detectTapGestures { offset ->
                     val fraction = (offset.y / size.height).coerceIn(0f, 1f)
-                    val targetIndex = (fraction * (totalItemCount - 1)).toInt()
+                    val targetIndex = (fraction * (totalItemsCount - 1)).toInt().coerceIn(0, totalItemsCount - 1)
                     scope.launch {
                         listState.scrollToItem(targetIndex)
                     }
                 }
             }
-            .pointerInput(totalItemCount) {
+            .pointerInput(totalItemsCount) {
                 detectDragGestures { change, _ ->
                     val fraction = (change.position.y / size.height).coerceIn(0f, 1f)
-                    val targetIndex = (fraction * (totalItemCount - 1)).toInt()
+                    val targetIndex = (fraction * (totalItemsCount - 1)).toInt().coerceIn(0, totalItemsCount - 1)
                     scope.launch {
                         listState.scrollToItem(targetIndex)
                     }
@@ -99,11 +141,9 @@ fun VerticalScrollbar(
                 .padding(vertical = 4.dp)
         ) {
             val trackHeight = maxHeight
-            val thumbHeight = (trackHeight * (visibleItemCount.toFloat() / totalItemCount.toFloat().coerceAtLeast(1f))).coerceAtLeast(24.dp)
+            val thumbHeight = (trackHeight * visibleFraction).coerceAtLeast(32.dp)
             val availableSpace = trackHeight - thumbHeight
-            val scrollOffset = if (availableSpace > 0.dp) {
-                availableSpace * progress
-            } else 0.dp
+            val scrollOffset = if (availableSpace > 0.dp) availableSpace * progress else 0.dp
 
             Box(
                 modifier = Modifier

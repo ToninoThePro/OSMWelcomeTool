@@ -28,7 +28,11 @@ object WorkerUtils {
 
             val safeInterval = intervalMinutes.coerceAtLeast(MIN_WORKER_INTERVAL).toLong()
 
-            Timber.d("Scheduling worker with interval: $safeInterval minutes (requested: $intervalMinutes)")
+            Timber.d(
+                "Scheduling worker with interval: %d minutes (requested: %d)",
+                safeInterval,
+                intervalMinutes
+            )
 
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -37,12 +41,17 @@ object WorkerUtils {
             val request = PeriodicWorkRequestBuilder<OsmSyncWorker>(safeInterval, TimeUnit.MINUTES)
                 .setConstraints(constraints)
                 .setInitialDelay(safeInterval, TimeUnit.MINUTES)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, WORKER_BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    WORKER_BACKOFF_SECONDS,
+                    TimeUnit.SECONDS
+                )
                 .build()
 
             workManager.enqueueUniquePeriodicWork(
                 OSM_SYNC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                // UPDATE so the dynamic backoff interval set by OsmSyncWorker actually applies.
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request
             )
         } catch (e: Exception) {
@@ -53,21 +62,29 @@ object WorkerUtils {
     const val OSM_SYNC_ONETIME_WORK_NAME = "OsmSyncOneTimeWork"
 
     fun triggerOneTimeOsmSync(context: Context) {
-        val workManager = WorkManager.getInstance(context)
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
+        try {
+            val workManager = WorkManager.getInstance(context)
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
 
-        val request = androidx.work.OneTimeWorkRequestBuilder<OsmSyncWorker>()
-            .setConstraints(constraints)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, WORKER_BACKOFF_SECONDS, TimeUnit.SECONDS)
-            .build()
+            val request = androidx.work.OneTimeWorkRequestBuilder<OsmSyncWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    WORKER_BACKOFF_SECONDS,
+                    TimeUnit.SECONDS
+                )
+                .build()
 
-        workManager.enqueueUniqueWork(
-            OSM_SYNC_ONETIME_WORK_NAME,
-            androidx.work.ExistingWorkPolicy.REPLACE,
-            request
-        )
-        Timber.d("Enqueued one-time OSM sync work.")
+            workManager.enqueueUniqueWork(
+                OSM_SYNC_ONETIME_WORK_NAME,
+                androidx.work.ExistingWorkPolicy.REPLACE,
+                request
+            )
+            Timber.d("Enqueued one-time OSM sync work.")
+        } catch (e: Exception) {
+            Timber.w(e, "Could not trigger one-time OsmSyncWorker (WorkManager not available)")
+        }
     }
 }

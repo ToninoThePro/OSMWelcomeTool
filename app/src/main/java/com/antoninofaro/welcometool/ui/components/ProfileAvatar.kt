@@ -2,6 +2,8 @@ package com.antoninofaro.welcometool.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.Icon
@@ -14,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
 import com.antoninofaro.welcometool.utils.AvatarUtils
 
 /**
@@ -65,6 +70,48 @@ fun ProfileAvatar(
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
+        }
+    }
+}
+
+@Preview(name = "With Image URL", showBackground = true)
+@Composable
+fun ProfileAvatarPreview_WithImage() {
+    WelcomeToolTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            ProfileAvatar(
+                displayName = "Mapper123",
+                imageUrl = "https://www.openstreetmap.org/assets/osm_logo_256-ed028f90468224a272961c380ecee0cfb73b8048b34f4b4b204b7f0d1097875d.png",
+                modifier = Modifier.size(48.dp)
+            )
+        }
+    }
+}
+
+@Preview(name = "Fallback Initials", showBackground = true)
+@Composable
+fun ProfileAvatarPreview_Initials() {
+    WelcomeToolTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            ProfileAvatar(
+                displayName = "JohnDoe",
+                imageUrl = null,
+                modifier = Modifier.size(48.dp)
+            )
+        }
+    }
+}
+
+@Preview(name = "Fallback Icon", showBackground = true)
+@Composable
+fun ProfileAvatarPreview_Icon() {
+    WelcomeToolTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            ProfileAvatar(
+                displayName = "",
+                imageUrl = null,
+                modifier = Modifier.size(48.dp)
+            )
         }
     }
 }

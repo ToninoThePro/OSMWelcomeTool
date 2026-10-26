@@ -28,80 +28,48 @@ class UserAnalyzerTest {
     }
 
     @Test
-    fun `isReturning should be true when account is older than 365 days and edits are less than 300`() {
-        val now = dateFormat.parse("2024-01-01T00:00:00Z")!!.time
-        val accountCreated = "2022-12-31T23:59:59Z" // More than 365 days ago
-        val user = createMockUser(accountCreated, 299)
-
-        val analysis = UserAnalyzer.analyze(user, emptyList(), null, now = now)
-
-        assertEquals(true, analysis.isReturning)
-    }
-
-    @Test
-    fun `isReturning should be false when account is exactly 365 days old and edits are less than 300`() {
-        val now = dateFormat.parse("2024-01-01T00:00:00Z")!!.time
-        val accountCreated = "2023-01-01T00:00:00Z" // Exactly 365 days ago
-        val user = createMockUser(accountCreated, 299)
-
-        val analysis = UserAnalyzer.analyze(user, emptyList(), null, now = now)
-
-        assertEquals(false, analysis.isReturning)
-    }
-
-    @Test
-    fun `isReturning should be false when account is old but edits are high`() {
+    fun `isReturning should be true when there is a recent gap greater than 365 days`() {
         val now = dateFormat.parse("2024-01-01T00:00:00Z")!!.time
         val accountCreated = "2020-01-01T00:00:00Z"
-        val user = createMockUser(accountCreated, 1000)
+        val user = createMockUser(accountCreated, 100)
 
-        val analysis = UserAnalyzer.analyze(user, emptyList(), null, now = now)
+        // Changesets with a gap of >365 days between edit 1 (2023-12-20) and edit 2 (2022-01-01)
+        val recentChangeset = com.antoninofaro.welcometool.data.model.OsmChangeset(
+            id = 2L,
+            createdAt = "2023-12-20T00:00:00Z",
+            closedAt = "2023-12-20T01:00:00Z",
+            open = false,
+            user = "Test User",
+            uid = 1L,
+            minLat = 0.0, minLon = 0.0, maxLat = 0.0, maxLon = 0.0,
+            numChanges = 10, commentsCount = 0, tags = emptyMap()
+        )
+        val oldChangeset = com.antoninofaro.welcometool.data.model.OsmChangeset(
+            id = 1L,
+            createdAt = "2022-01-01T00:00:00Z",
+            closedAt = "2022-01-01T01:00:00Z",
+            open = false,
+            user = "Test User",
+            uid = 1L,
+            minLat = 0.0, minLon = 0.0, maxLat = 0.0, maxLon = 0.0,
+            numChanges = 10, commentsCount = 0, tags = emptyMap()
+        )
 
-        assertEquals(false, analysis.isReturning)
-    }
-
-    @Test
-    fun `isReturning should be false when account is new and edits are low`() {
-        val now = dateFormat.parse("2024-01-01T00:00:00Z")!!.time
-        val accountCreated = "2023-12-31T00:00:00Z"
-        val user = createMockUser(accountCreated, 1)
-
-        val analysis = UserAnalyzer.analyze(user, emptyList(), null, now = now)
-
-        assertEquals(false, analysis.isReturning)
-    }
-
-    @Test
-    fun `isReturning should be true when account is 365 days and 1 second old and edits are less than 300`() {
-        val now = dateFormat.parse("2024-01-01T00:00:01Z")!!.time
-        val accountCreated = "2023-01-01T00:00:00Z" // 365 days and 1 second ago
-        val user = createMockUser(accountCreated, 299)
-
-        val analysis = UserAnalyzer.analyze(user, emptyList(), null, now = now)
+        val analysis = UserAnalyzer.analyze(user, listOf(recentChangeset, oldChangeset), recentChangeset, now = now)
 
         assertEquals(true, analysis.isReturning)
     }
 
     @Test
-    fun `isReturning should be false when edits are exactly 300`() {
-        val now = dateFormat.parse("2024-01-01T00:00:01Z")!!.time
-        val accountCreated = "2022-01-01T00:00:00Z" // Well over 365 days
-        val user = createMockUser(accountCreated, 300)
-
-        val analysis = UserAnalyzer.analyze(user, emptyList(), null, now = now)
-
-        assertEquals(false, analysis.isReturning)
-    }
-
-    @Test
-    fun `isReturning should be false when account is less than 365 days old`() {
+    fun `isPowerUser should take precedence over isNewcomer when account age is young but edits exceed 1000`() {
         val now = dateFormat.parse("2024-01-01T00:00:00Z")!!.time
-        val accountCreated = "2023-06-01T00:00:00Z" // ~6 months ago
-        val user = createMockUser(accountCreated, 10)
+        val accountCreated = "2023-12-01T00:00:00Z" // 30 days old (<60 days)
+        val user = createMockUser(accountCreated, 1500)
 
         val analysis = UserAnalyzer.analyze(user, emptyList(), null, now = now)
 
-        assertEquals(false, analysis.isReturning)
+        assertEquals(true, analysis.isPowerUser)
+        assertEquals(false, analysis.isNewcomer)
     }
 
     @Test

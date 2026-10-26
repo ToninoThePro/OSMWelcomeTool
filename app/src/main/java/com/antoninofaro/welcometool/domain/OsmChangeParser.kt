@@ -33,11 +33,14 @@ object OsmChangeParser {
                             "create", "modify", "delete" -> {
                                 currentAction = tagName
                             }
+
                             "node", "way", "relation" -> {
                                 currentElementType = tagName
-                                currentElementId = parser.getAttributeValue(null, "id")?.toLongOrNull()
+                                currentElementId =
+                                    parser.getAttributeValue(null, "id")?.toLongOrNull()
                                 currentTags = mutableMapOf()
                             }
+
                             "tag" -> {
                                 val k = parser.getAttributeValue(null, "k")
                                 val v = parser.getAttributeValue(null, "v")
@@ -47,13 +50,18 @@ object OsmChangeParser {
                             }
                         }
                     }
+
                     XmlPullParser.END_TAG -> {
                         when (tagName) {
                             "create", "modify", "delete" -> {
                                 currentAction = null
                             }
+
                             "node", "way", "relation" -> {
-                                if (currentAction != null && currentElementId != null && currentElementType != null) {
+                                if (currentAction != null &&
+                                    currentElementId != null &&
+                                    currentElementType != null
+                                ) {
                                     val element = ChangedElement(
                                         type = currentElementType,
                                         id = currentElementId,

@@ -96,7 +96,17 @@ class NotificationHelper @Inject constructor(
         }
     }
 
-    fun sendNewChangesetsNotification(newChangesets: List<OsmChangeset>, individual: Boolean = false, autoDismissHours: Int = 0) {
+    fun sendNewChangesetsNotification(
+        newChangesets: List<OsmChangeset>,
+        individual: Boolean = false,
+        autoDismissHours: Int = 0,
+        quietHours: Boolean = false
+    ) {
+        val isQuiet = if (quietHours) {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            hour >= 22 || hour < 7
+        } else false
+        val priority = if (isQuiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT
         try {
             if (Build.VERSION.SDK_INT >= 33) {
                 if (ActivityCompat.checkSelfPermission(
@@ -118,16 +128,32 @@ class NotificationHelper @Inject constructor(
                         putExtra("DEEP_LINK_CHANGESET_ID", cs.id.toString())
                     }
                     val pendingIntent: PendingIntent = PendingIntent.getActivity(
-                        context, cs.id.toInt(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                        context,
+                        cs.id.toInt(),
+                        intent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                     )
 
-                    val comment = cs.tags?.get("comment") ?: context.getString(R.string.no_comment_placeholder)
-                    
+                    val comment = cs.tags?.get("comment")
+                        ?: context.getString(R.string.no_comment_placeholder)
+
                     val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                         .setSmallIcon(android.R.drawable.ic_dialog_map)
-                        .setContentTitle(context.getString(R.string.notif_individual_changeset_title, cs.id))
-                        .setContentText(context.getString(R.string.notif_individual_changeset_text, cs.user, comment))
-                        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                        .setContentTitle(
+                            context.getString(
+                                R.string.notif_individual_changeset_title,
+                                cs.id
+                            )
+                        )
+                        .setContentText(
+                            context.getString(
+                                R.string.notif_individual_changeset_text,
+                                cs.user,
+                                comment
+                            )
+                        )
+                        .setPriority(priority)
+                        .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
                         .setContentIntent(pendingIntent)
                         .setAutoCancel(true)
 
@@ -143,7 +169,10 @@ class NotificationHelper @Inject constructor(
                     putExtra("DEEP_LINK_CHANGESETS_TAB", true)
                 }
                 val pendingIntent: PendingIntent = PendingIntent.getActivity(
-                    context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    context,
+                    0,
+                    intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
 
                 val count = newChangesets.size
@@ -159,12 +188,18 @@ class NotificationHelper @Inject constructor(
                 }
 
                 val inboxStyle = NotificationCompat.InboxStyle()
-                    .setBigContentTitle(context.getString(R.string.notif_changeset_big_title, count))
+                    .setBigContentTitle(
+                        context.getString(
+                            R.string.notif_changeset_big_title,
+                            count
+                        )
+                    )
                     .setSummaryText(context.getString(R.string.notif_changeset_summary, count))
 
                 newChangesets.forEach { cs ->
                     val comment =
-                        cs.tags?.get("comment") ?: context.getString(R.string.no_comment_placeholder)
+                        cs.tags?.get("comment")
+                            ?: context.getString(R.string.no_comment_placeholder)
                     inboxStyle.addLine("${cs.user}: $comment")
                 }
 
@@ -173,7 +208,8 @@ class NotificationHelper @Inject constructor(
                     .setContentTitle(context.getString(R.string.notif_changeset_content_title))
                     .setContentText(bodyText)
                     .setStyle(inboxStyle)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setPriority(priority)
+                    .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
                     .setContentIntent(pendingIntent)
                     .setAutoCancel(true)
 
@@ -188,7 +224,16 @@ class NotificationHelper @Inject constructor(
         }
     }
 
-    fun sendNewMapperNotification(newcomers: List<Triple<Long, String, String>>, autoDismissHours: Int = 0) {
+    fun sendNewMapperNotification(
+        newcomers: List<Triple<Long, String, String>>,
+        autoDismissHours: Int = 0,
+        quietHours: Boolean = false
+    ) {
+        val isQuiet = if (quietHours) {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            hour >= 22 || hour < 7
+        } else false
+        val priority = if (isQuiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT
         if (Build.VERSION.SDK_INT >= 33) {
             if (ActivityCompat.checkSelfPermission(
                     context,
@@ -213,7 +258,10 @@ class NotificationHelper @Inject constructor(
                 putExtra("DEEP_LINK_USER_ID", uid.toString())
             }
             val pendingIntent: PendingIntent = PendingIntent.getActivity(
-                context, uid.toInt(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                context,
+                uid.toInt(),
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
 
             val builder = NotificationCompat.Builder(context, NEW_MAPPER_CHANNEL)
@@ -226,7 +274,8 @@ class NotificationHelper @Inject constructor(
                         areaName
                     )
                 )
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(priority)
+                .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
 
@@ -241,7 +290,10 @@ class NotificationHelper @Inject constructor(
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
             val pendingIntent: PendingIntent = PendingIntent.getActivity(
-                context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val inboxStyle = NotificationCompat.InboxStyle()
                 .setBigContentTitle(
@@ -265,7 +317,8 @@ class NotificationHelper @Inject constructor(
                 .setContentTitle(context.getString(R.string.notif_new_mappers_content_title))
                 .setContentText(bodyText)
                 .setStyle(inboxStyle)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(priority)
+                .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
 

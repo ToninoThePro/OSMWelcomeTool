@@ -18,11 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.maplibre.android.annotations.IconFactory
+import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -30,6 +33,8 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import androidx.compose.ui.tooling.preview.Preview
+import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
 
 private const val OPENFREEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/bright"
 
@@ -59,8 +64,22 @@ fun BBoxMiniMap(
         ) {
             val context = LocalContext.current
             val lifecycleOwner = LocalLifecycleOwner.current
+            val isInspectionMode = LocalInspectionMode.current
 
-            if (minLon != null && minLat != null && maxLon != null && maxLat != null) {
+            if (isInspectionMode) {
+                // Return a placeholder box in Compose Preview because MapLibre attempts to access 
+                // context.getFilesDir(), which is null in preview mode and throws NPE.
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Map Preview Mode",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (minLon != null && minLat != null && maxLon != null && maxLat != null) {
                 val mapView = remember {
                     val options = MapLibreMapOptions.createFromAttributes(context)
                         .textureMode(true)
@@ -101,40 +120,75 @@ fun BBoxMiniMap(
                                 map.uiSettings.isLogoEnabled = true
                                 map.uiSettings.setAllGesturesEnabled(false)
 
-                                // Set max zoom preference cap so single-node or tiny bboxes retain context
-                                map.setMaxZoomPreference(16.0)
+                                map.setMaxZoomPreference(18.0)
 
-                                val latSpan = maxLat - minLat
-                                val lonSpan = maxLon - minLon
-                                val minSpan = 0.015 // ~1.5 km minimum span for context
+                                val actualMinLat = minOf(minLat, maxLat)
+                                val actualMaxLat = maxOf(minLat, maxLat)
+                                val actualMinLon = minOf(minLon, maxLon)
+                                val actualMaxLon = maxOf(minLon, maxLon)
 
-                                val effectiveMinLat =
-                                    if (latSpan < minSpan) minLat - minSpan / 2 else minLat
-                                val effectiveMaxLat =
-                                    if (latSpan < minSpan) maxLat + minSpan / 2 else maxLat
-                                val effectiveMinLon =
-                                    if (lonSpan < minSpan) minLon - minSpan / 2 else minLon
-                                val effectiveMaxLon =
-                                    if (lonSpan < minSpan) maxLon + minSpan / 2 else maxLon
+                                val latSpan = actualMaxLat - actualMinLat
+                                val lonSpan = actualMaxLon - actualMinLon
+                                val centerLat = (actualMinLat + actualMaxLat) / 2.0
+                                val centerLon = (actualMinLon + actualMaxLon) / 2.0
 
-                                val bounds = LatLngBounds.Builder()
-                                    .include(LatLng(effectiveMinLat, effectiveMinLon))
-                                    .include(LatLng(effectiveMaxLat, effectiveMaxLon))
-                                    .build()
-
-                                map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 60))
+                                val isSinglePoint = latSpan < 1e-6 && lonSpan < 1e-6
 
                                 map.clear()
-                                val polyline = PolylineOptions()
-                                    .add(LatLng(effectiveMinLat, effectiveMinLon))
-                                    .add(LatLng(effectiveMinLat, effectiveMaxLon))
-                                    .add(LatLng(effectiveMaxLat, effectiveMaxLon))
-                                    .add(LatLng(effectiveMaxLat, effectiveMinLon))
-                                    .add(LatLng(effectiveMinLat, effectiveMinLon))
-                                    .color(android.graphics.Color.argb(0xFF, 0xFF, 0x77, 0x00))
-                                    .width(1f * view.context.resources.displayMetrics.density)
 
-                                map.addPolyline(polyline)
+                                if (isSinglePoint) {
+                                    val icon = IconFactory.getInstance(context).defaultMarker()
+                                    val markerOptions = MarkerOptions()
+                                        .position(LatLng(centerLat, centerLon))
+                                        .icon(icon)
+                                    if (!label.isNullOrBlank()) {
+                                        markerOptions.title(label)
+                                    }
+                                    map.addMarker(markerOptions)
+
+                                    map.moveCamera(
+                                        CameraUpdateFactory.newLatLngZoom(
+                                            LatLng(centerLat, centerLon),
+                                            17.0
+                                        )
+                                    )
+                                } else {
+                                    val polyline = PolylineOptions()
+                                        .add(LatLng(actualMinLat, actualMinLon))
+                                        .add(LatLng(actualMinLat, actualMaxLon))
+                                        .add(LatLng(actualMaxLat, actualMaxLon))
+                                        .add(LatLng(actualMaxLat, actualMinLon))
+                                        .add(LatLng(actualMinLat, actualMinLon))
+                                        .color(android.graphics.Color.argb(0xFF, 0xFF, 0x77, 0x00))
+                                        .width(2f * view.context.resources.displayMetrics.density)
+
+                                    map.addPolyline(polyline)
+
+                                    val maxSpan = maxOf(latSpan, lonSpan)
+                                    val multiplier = when {
+                                        maxSpan < 0.0005 -> 4.0   // <50m: 4x context
+                                        maxSpan < 0.002 -> 3.0    // 50m-200m: 3x context
+                                        maxSpan < 0.01 -> 2.0     // 200m-1km: 2x context
+                                        else -> 1.4               // >1km: 1.4x context
+                                    }
+
+                                    val minCameraSpan =
+                                        0.0008 // ~80m minimum camera span for context
+                                    val cameraLatSpan = maxOf(latSpan * multiplier, minCameraSpan)
+                                    val cameraLonSpan = maxOf(lonSpan * multiplier, minCameraSpan)
+
+                                    val cameraMinLat = centerLat - cameraLatSpan / 2.0
+                                    val cameraMaxLat = centerLat + cameraLatSpan / 2.0
+                                    val cameraMinLon = centerLon - cameraLonSpan / 2.0
+                                    val cameraMaxLon = centerLon + cameraLonSpan / 2.0
+
+                                    val bounds = LatLngBounds.Builder()
+                                        .include(LatLng(cameraMinLat, cameraMinLon))
+                                        .include(LatLng(cameraMaxLat, cameraMaxLon))
+                                        .build()
+
+                                    map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 60))
+                                }
                             }
 
                             val currentStyle = map.style
@@ -177,6 +231,36 @@ fun BBoxMiniMap(
                 }
             }
         }
+    }
+}
+
+@Preview(name = "BBoxMiniMap Preview", showBackground = true)
+@Composable
+fun BBoxMiniMapPreview() {
+    WelcomeToolTheme {
+        BBoxMiniMap(
+            minLon = 12.4827,
+            minLat = 41.8931,
+            maxLon = 12.4927,
+            maxLat = 41.9031,
+            modifier = Modifier.padding(16.dp),
+            label = "Rome Center"
+        )
+    }
+}
+
+@Preview(name = "BBoxMiniMap No Data", showBackground = true)
+@Composable
+fun BBoxMiniMapPreview_NoData() {
+    WelcomeToolTheme {
+        BBoxMiniMap(
+            minLon = null,
+            minLat = null,
+            maxLon = null,
+            maxLat = null,
+            modifier = Modifier.padding(16.dp),
+            label = null
+        )
     }
 }
 

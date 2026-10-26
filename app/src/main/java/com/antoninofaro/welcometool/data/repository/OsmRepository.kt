@@ -1,10 +1,12 @@
 package com.antoninofaro.welcometool.data.repository
 
+import com.antoninofaro.welcometool.data.model.ChangedElementGroup
 import com.antoninofaro.welcometool.data.model.OsmChangeset
 import com.antoninofaro.welcometool.data.model.OsmUser
 import com.antoninofaro.welcometool.data.model.Result
 import com.antoninofaro.welcometool.data.model.safeApiCall
 import com.antoninofaro.welcometool.data.network.OsmApiService
+import com.antoninofaro.welcometool.domain.OsmChangeParser
 import com.antoninofaro.welcometool.utils.Constants
 import com.antoninofaro.welcometool.utils.filterForAreaBBox
 import timber.log.Timber
@@ -12,8 +14,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
+ * User found by name, plus their newest changeset: it comes for free with the username lookup,
+ * so callers do not need a second request to know when the user was last active.
+ */
+data class UserSearchHit(
+    val user: OsmUser,
+    val latestChangeset: OsmChangeset
+)
+
+/**
  * Repository handling interactions with the OpenStreetMap API.
- * Uses [safeApiCall] to capture and return standard [Result] objects, preventing exceptions from propagating up.
+ * Uses [safeApiCall] to capture and return standard [Result] objects,
+ * preventing exceptions from propagating up.
  */
 @Singleton
 class OsmRepository @Inject constructor(
@@ -38,9 +50,11 @@ class OsmRepository @Inject constructor(
      * Fetches the most recent changesets within a specified bounding box and optional time range.
      *
      * @param bbox Bounding box string matching "min_lon,min_lat,max_lon,max_lat".
-     * @param timeRange Optional comma-separated time range to limit results, formatted as "start_time,end_time".
+     * @param timeRange Optional comma-separated time range to limit results, formatted as
+     *   "start_time,end_time".
      * @param limit Maximum number of changesets to return.
-     * @return A [Result] containing a list of [OsmChangeset] objects if successful, or an error state.
+     * @return A [Result] containing a list of [OsmChangeset] objects if
+     *   successful, or an error state.
      */
     suspend fun fetchRecentChangesets(
         bbox: String = Constants.WORLD_BBOX,
@@ -57,7 +71,8 @@ class OsmRepository @Inject constructor(
                     "Error fetching recent changesets for bbox: $bbox"
                 )
             } else {
-                Timber.d("Successfully fetched ${result.getOrNull()?.size ?: 0} changesets for bbox: $bbox")
+                val size = result.getOrNull()?.size ?: 0
+                Timber.d("Successfully fetched $size changesets for bbox: $bbox")
             }
         }
     }
@@ -126,9 +141,13 @@ class OsmRepository @Inject constructor(
             }
         }.also { result ->
             if (result.isError) {
-                Timber.e(result.exceptionOrNull(), "Error fetching changesets for userId: $userId / username: $username")
+                Timber.e(
+                    result.exceptionOrNull(),
+                    "Error fetching changesets for userId: $userId / username: $username"
+                )
             } else {
-                Timber.d("Successfully fetched ${result.getOrNull()?.size ?: 0} changesets for user $userId / $username")
+                val size = result.getOrNull()?.size ?: 0
+                Timber.d("Successfully fetched $size changesets for user $userId / $username")
             }
         }
     }
@@ -142,9 +161,13 @@ class OsmRepository @Inject constructor(
             response.changesets.sortedByDescending { it.createdAt }
         }.also { result ->
             if (result.isError) {
-                Timber.e(result.exceptionOrNull(), "Error fetching changesets anywhere for userId: $userId")
+                Timber.e(
+                    result.exceptionOrNull(),
+                    "Error fetching changesets anywhere for userId: $userId"
+                )
             } else {
-                Timber.d("Successfully fetched ${result.getOrNull()?.size ?: 0} changesets anywhere for user $userId")
+                val size = result.getOrNull()?.size ?: 0
+                Timber.d("Successfully fetched $size changesets anywhere for user $userId")
             }
         }
     }
@@ -165,30 +188,36 @@ class OsmRepository @Inject constructor(
         }
     }
 
-    suspend fun searchUserByUsername(username: String): Result<OsmUser> {
+    suspend fun searchUserByUsername(username: String): Result<UserSearchHit> {
         return safeApiCall {
             val changesetResponse = apiService.getChangesetsByUsername(username)
-            val uid = changesetResponse.changesets.firstOrNull()?.uid
+            val latestChangeset = changesetResponse.changesets.firstOrNull()
                 ?: throw Exception("User not found or no changesets available for: $username")
-            val userResponse = apiService.getUserDetail(uid)
-            userResponse.user
+            val userResponse = apiService.getUserDetail(latestChangeset.uid)
+            UserSearchHit(userResponse.user, latestChangeset)
         }.also { result ->
             if (result.isError) {
                 Timber.e(result.exceptionOrNull(), "Error searching user by username: $username")
             } else {
-                Timber.d("Successfully found user: ${result.getOrNull()?.displayName}")
+                val name = result.getOrNull()?.user?.displayName
+                Timber.d("Successfully found user: $name")
             }
         }
     }
 
-    suspend fun fetchChangesetDownload(changesetId: Long): Result<com.antoninofaro.welcometool.data.model.ChangedElementGroup> {
+    suspend fun fetchChangesetDownload(
+        changesetId: Long
+    ): Result<ChangedElementGroup> {
         return safeApiCall {
             val response = apiService.getChangesetDownload(changesetId)
             val xmlString = response.string()
-            com.antoninofaro.welcometool.domain.OsmChangeParser.parse(xmlString)
+            OsmChangeParser.parse(xmlString)
         }.also { result ->
             if (result.isError) {
-                Timber.e(result.exceptionOrNull(), "Error fetching changeset download for id: $changesetId")
+                Timber.e(
+                    result.exceptionOrNull(),
+                    "Error fetching changeset download for id: $changesetId"
+                )
             } else {
                 Timber.d("Successfully fetched changeset download for id: $changesetId")
             }

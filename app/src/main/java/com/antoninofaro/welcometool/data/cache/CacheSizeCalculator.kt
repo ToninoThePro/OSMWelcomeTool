@@ -3,12 +3,16 @@ package com.antoninofaro.welcometool.data.cache
 import android.content.Context
 import android.os.Process
 import com.antoninofaro.welcometool.data.local.AppDatabase
+import com.antoninofaro.welcometool.data.local.dao.ChangesetDao
 import com.antoninofaro.welcometool.data.repository.NotifiedUserStorage
 import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,6 +32,7 @@ data class CacheSizesResult(
 class CacheSizeCalculator @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appDatabase: AppDatabase,
+    private val changesetDao: ChangesetDao,
     private val welcomedUserStorage: WelcomedUserStorage? = null,
     private val notifiedUserStorage: NotifiedUserStorage? = null
 ) {
@@ -54,26 +59,11 @@ class CacheSizeCalculator @Inject constructor(
             }
 
             // Room Database size estimation using PRAGMA page_count * page_size
-            var roomDatabaseSize = 0L
-            try {
-                val cursor = appDatabase.openHelper.readableDatabase.query("PRAGMA page_count;")
-                var pageCount = 0L
-                if (cursor.moveToFirst()) {
-                    pageCount = cursor.getLong(0)
-                }
-                cursor.close()
-
-                val cursor2 = appDatabase.openHelper.readableDatabase.query("PRAGMA page_size;")
-                var pageSize = 0L
-                if (cursor2.moveToFirst()) {
-                    pageSize = cursor2.getLong(0)
-                }
-                cursor2.close()
-
-                roomDatabaseSize = pageCount * pageSize
+            val roomDatabaseSize = try {
+                queryLong("PRAGMA page_count;") * queryLong("PRAGMA page_size;")
             } catch (e: Exception) {
                 // Fallback: check file size
-                roomDatabaseSize = context.getDatabasePath("osm_welcome_database").length()
+                context.getDatabasePath("osm_welcome_database").length()
             }
 
             // Room entity counts
@@ -82,7 +72,8 @@ class CacheSizeCalculator @Inject constructor(
             var userAreaActivityCount = 0
 
             try {
-                val cursorUsers = appDatabase.openHelper.readableDatabase.query("SELECT COUNT(*) FROM users")
+                val cursorUsers =
+                    appDatabase.openHelper.readableDatabase.query("SELECT COUNT(*) FROM users")
                 if (cursorUsers.moveToFirst()) {
                     userCount = cursorUsers.getInt(0)
                 }
@@ -92,7 +83,8 @@ class CacheSizeCalculator @Inject constructor(
             }
 
             try {
-                val cursorChangesets = appDatabase.openHelper.readableDatabase.query("SELECT COUNT(*) FROM changesets")
+                val cursorChangesets =
+                    appDatabase.openHelper.readableDatabase.query("SELECT COUNT(*) FROM changesets")
                 if (cursorChangesets.moveToFirst()) {
                     changesetCount = cursorChangesets.getInt(0)
                 }
@@ -102,7 +94,9 @@ class CacheSizeCalculator @Inject constructor(
             }
 
             try {
-                val cursorActivity = appDatabase.openHelper.readableDatabase.query("SELECT COUNT(*) FROM user_area_activity")
+                val cursorActivity = appDatabase.openHelper.readableDatabase.query(
+                    "SELECT COUNT(*) FROM user_area_activity"
+                )
                 if (cursorActivity.moveToFirst()) {
                     userAreaActivityCount = cursorActivity.getInt(0)
                 }
@@ -160,5 +154,59 @@ class CacheSizeCalculator @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Best-effort retention: when live Room data exceeds [MAX_ROOM_LIVE_BYTES], drops closed
+     * changesets older than [CHANGESET_RETENTION_DAYS]. Users and user_area_activity are never
+     * touched: they are the app's output.
+     *
+     * shortcut: no VACUUM, so the file keeps its high-water mark; add an incremental vacuum
+     * if the physical size ever has to shrink.
+     */
+    suspend fun enforceRoomRetention(): Int = withContext(Dispatchers.IO) {
+        if (liveRoomSizeBytes() <= MAX_ROOM_LIVE_BYTES) return@withContext 0
+
+        val cutoff = Instant.now()
+            .truncatedTo(ChronoUnit.SECONDS)
+            .minus(CHANGESET_RETENTION_DAYS, ChronoUnit.DAYS)
+            .toString()
+        val deleted = changesetDao.deleteClosedBefore(cutoff)
+        val after = liveRoomSizeBytes()
+
+        if (after > MAX_ROOM_LIVE_BYTES) {
+            Timber.w(
+                "Room live size %d B still above %d B after pruning %d changesets",
+                after,
+                MAX_ROOM_LIVE_BYTES,
+                deleted
+            )
+        } else {
+            Timber.i("Pruned %d changesets older than %s", deleted, cutoff)
+        }
+        deleted
+    }
+
+    private fun liveRoomSizeBytes(): Long = try {
+        val pageCount = queryLong("PRAGMA page_count;")
+        val freePages = queryLong("PRAGMA freelist_count;")
+        val pageSize = queryLong("PRAGMA page_size;")
+        (pageCount - freePages).coerceAtLeast(0L) * pageSize
+    } catch (e: Exception) {
+        context.getDatabasePath("osm_welcome_database").length()
+    }
+
+    private fun queryLong(sql: String): Long {
+        val cursor = appDatabase.openHelper.readableDatabase.query(sql)
+        return try {
+            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        } finally {
+            cursor.close()
+        }
+    }
+
+    companion object {
+        const val MAX_ROOM_LIVE_BYTES = 50L * 1024 * 1024
+        const val CHANGESET_RETENTION_DAYS = 365L
     }
 }

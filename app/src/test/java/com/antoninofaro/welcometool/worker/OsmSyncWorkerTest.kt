@@ -7,6 +7,7 @@ import com.antoninofaro.welcometool.data.repository.AppSettings
 import com.antoninofaro.welcometool.data.repository.NotifiedUserStorage
 import com.antoninofaro.welcometool.data.repository.OsmRepository
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
+import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
 import com.antoninofaro.welcometool.domain.ChangesetSyncManager
 import com.antoninofaro.welcometool.utils.NotificationHelper
 import com.google.common.truth.Truth.assertThat
@@ -34,14 +35,27 @@ class OsmSyncWorkerTest {
 
     @Mock
     private lateinit var syncManager: ChangesetSyncManager
+
     @Mock
     private lateinit var osmRepository: OsmRepository
+
+    @Mock
+    private lateinit var userDao: com.antoninofaro.welcometool.data.local.dao.UserDao
+
     @Mock
     private lateinit var settingsRepository: SettingsRepository
+
     @Mock
     private lateinit var notificationHelper: NotificationHelper
+
     @Mock
     private lateinit var notifiedUserStorage: NotifiedUserStorage
+
+    @Mock
+    private lateinit var welcomedUserStorage: WelcomedUserStorage
+
+    @Mock
+    private lateinit var cacheSizeCalculator: com.antoninofaro.welcometool.data.cache.CacheSizeCalculator
 
     private lateinit var settingsFlow: MutableStateFlow<AppSettings>
 
@@ -60,19 +74,19 @@ class OsmSyncWorkerTest {
             cs(101, "2026-06-15T12:00:00Z"),
             cs(100, "2026-06-15T10:00:00Z")
         )
-        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any()))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.Success(batch))
 
         val result = doWorkSync()
 
         assertThat(result).isEqualTo(androidx.work.ListenableWorker.Result.success())
-        verify(syncManager, times(1)).executePhaseA(any(), any(), any(), any(), any())
+        verify(syncManager, times(1)).executePhaseA(any(), any(), any(), any(), any(), any())
         verify(syncManager, times(1)).executePhaseB(any(), eq(false), any())
     }
 
     @Test
     fun `fetch returns Error Result triggers retry`() = runTest {
-        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any()))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.Error(RuntimeException("network error")))
 
         val result = doWorkSync()
@@ -82,7 +96,7 @@ class OsmSyncWorkerTest {
 
     @Test(expected = CancellationException::class)
     fun `CancellationException propagates`() = runTest {
-        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any()))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
             .thenThrow(CancellationException("worker cancelled"))
 
         doWorkSync()
@@ -99,7 +113,7 @@ class OsmSyncWorkerTest {
             cs(200, "2026-06-20T00:00:00Z"),
             cs(150, "2026-06-15T00:00:00Z")
         )
-        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any()))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.Success(batch))
 
         doWorkSync()
@@ -116,7 +130,7 @@ class OsmSyncWorkerTest {
             showNewChangesetNotifications = false
         )
         val batch = listOf(cs(150, "2026-06-15T00:00:00Z"), cs(100, "2026-06-10T00:00:00Z"))
-        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any()))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.Success(batch))
 
         doWorkSync()
@@ -133,13 +147,13 @@ class OsmSyncWorkerTest {
             individualChangesetNotifications = true
         )
         val batch = listOf(cs(200, "2026-06-20T00:00:00Z"))
-        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any()))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.Success(batch))
 
         doWorkSync()
 
         verify(notificationHelper).createNotificationChannel()
-        verify(notificationHelper).sendNewChangesetsNotification(any(), eq(true), eq(0))
+        verify(notificationHelper).sendNewChangesetsNotification(any(), eq(true), eq(0), eq(false))
     }
 
     @Test
@@ -150,13 +164,46 @@ class OsmSyncWorkerTest {
             showNewChangesetNotifications = true
         )
         val batch = listOf(cs(200, "2026-06-20T00:00:00Z"))
-        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any()))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.Success(batch))
 
         doWorkSync()
 
         verify(notificationHelper, never()).createNotificationChannel()
-        verify(notificationHelper, never()).sendNewChangesetsNotification(any(), any(), any())
+        verify(notificationHelper, never()).sendNewChangesetsNotification(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `worker fetches new mapper profiles in one batched request`() = runTest {
+        settingsFlow.value = AppSettings(showNotifications = true)
+        val batch = listOf(
+            cs(102, "2026-06-15T13:00:00Z", uid = 7L),
+            cs(101, "2026-06-15T12:00:00Z", uid = 8L)
+        )
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.Success(batch))
+        whenever(notifiedUserStorage.getAllNotifiedIds()).thenReturn(emptySet())
+        whenever(welcomedUserStorage.getAllWelcomedIds()).thenReturn(emptySet())
+        whenever(userDao.getUsersByIdsChunked(any())).thenReturn(emptyList())
+        whenever(osmRepository.fetchUsersDetails(any()))
+            .thenReturn(Result.Success(emptyList()))
+
+        doWorkSync()
+
+        verify(osmRepository, times(1)).fetchUsersDetails(any())
+        verify(osmRepository, never()).fetchUserDetail(any())
+    }
+
+    @Test
+    fun `worker skips the sync when the last one ran less than ten minutes ago`() = runTest {
+        settingsFlow.value = AppSettings(
+            lastSyncStartTimeMs = System.currentTimeMillis() - 60_000L
+        )
+
+        val result = doWorkSync()
+
+        assertThat(result).isEqualTo(androidx.work.ListenableWorker.Result.success())
+        verify(syncManager, never()).executePhaseA(any(), any(), any(), any(), any(), any())
     }
 
     private suspend fun doWorkSync(): androidx.work.ListenableWorker.Result {
@@ -166,9 +213,12 @@ class OsmSyncWorkerTest {
             workerParams = mock(),
             syncManager = syncManager,
             osmRepository = osmRepository,
+            userDao = userDao,
             settingsRepository = settingsRepository,
             notificationHelper = notificationHelper,
-            notifiedUserStorage = notifiedUserStorage
+            notifiedUserStorage = notifiedUserStorage,
+            welcomedUserStorage = welcomedUserStorage,
+            cacheSizeCalculator = cacheSizeCalculator
         )
         return worker.doWork()
     }

@@ -23,42 +23,82 @@ class CacheRegistry @Inject constructor(
     @OsmChaCache private val osmChaCache: Cache,
     @NominatimCache private val nominatimCache: Cache
 ) {
-    
+
     fun getCategories(): List<CacheCategory> {
         val settings = runBlocking { settingsRepository.settingsFlow.first() }
-        
+
         return listOf(
             object : CacheCategory {
                 override val id = "osm_api"
                 override val name = context.getString(R.string.cache_category_osm_api)
                 override val isEnabled = settings.cacheEnabledOsmApi
                 override val sizeBytes: Long
-                    get() = try { osmCache.size() } catch (e: Exception) { 0L }
-                override fun clear() { try { osmCache.evictAll() } catch (e: Exception) { } }
+                    get() = try {
+                        osmCache.size()
+                    } catch (e: Exception) {
+                        0L
+                    }
+
+                override fun clear() {
+                    try {
+                        osmCache.evictAll()
+                    } catch (e: Exception) {
+                    }
+                }
             },
             object : CacheCategory {
                 override val id = "osmcha"
                 override val name = context.getString(R.string.cache_category_osmcha)
                 override val isEnabled = settings.cacheEnabledOsmCha
                 override val sizeBytes: Long
-                    get() = try { osmChaCache.size() } catch (e: Exception) { 0L }
-                override fun clear() { try { osmChaCache.evictAll() } catch (e: Exception) { } }
+                    get() = try {
+                        osmChaCache.size()
+                    } catch (e: Exception) {
+                        0L
+                    }
+
+                override fun clear() {
+                    try {
+                        osmChaCache.evictAll()
+                    } catch (e: Exception) {
+                    }
+                }
             },
             object : CacheCategory {
                 override val id = "nominatim"
                 override val name = context.getString(R.string.cache_category_nominatim)
                 override val isEnabled = settings.cacheEnabledNominatim
                 override val sizeBytes: Long
-                    get() = try { nominatimCache.size() } catch (e: Exception) { 0L }
-                override fun clear() { try { nominatimCache.evictAll() } catch (e: Exception) { } }
+                    get() = try {
+                        nominatimCache.size()
+                    } catch (e: Exception) {
+                        0L
+                    }
+
+                override fun clear() {
+                    try {
+                        nominatimCache.evictAll()
+                    } catch (e: Exception) {
+                    }
+                }
             },
             object : CacheCategory {
                 override val id = "avatar"
                 override val name = context.getString(R.string.cache_category_avatar)
                 override val isEnabled = settings.cacheEnabledAvatar
                 override val sizeBytes: Long
-                    get() = try { context.imageLoader.diskCache?.size ?: 0L } catch (e: Exception) { 0L }
-                override fun clear() { try { context.imageLoader.diskCache?.clear() } catch (e: Exception) { } }
+                    get() = try {
+                        context.imageLoader.diskCache?.size ?: 0L
+                    } catch (e: Exception) {
+                        0L
+                    }
+
+                override fun clear() {
+                    try {
+                        context.imageLoader.diskCache?.clear()
+                    } catch (e: Exception) {
+                    }
+                }
             },
             object : CacheCategory {
                 override val id = "map_tiles"
@@ -84,7 +124,10 @@ class CacheRegistry @Inject constructor(
                             }
                         }
                         total
-                    } catch (e: Exception) { 0L }
+                    } catch (e: Exception) {
+                        0L
+                    }
+
                 override fun clear() {
                     try {
                         context.deleteDatabase("mbgl-cache.db")
@@ -94,7 +137,8 @@ class CacheRegistry @Inject constructor(
                         File(context.filesDir, "mbgl-cache.db").delete()
                         File(context.filesDir, "mbgl-cache.db-wal").delete()
                         File(context.filesDir, "mbgl-cache.db-shm").delete()
-                    } catch (e: Exception) { }
+                    } catch (e: Exception) {
+                    }
                 }
             }
         )

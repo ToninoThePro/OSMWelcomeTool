@@ -100,4 +100,17 @@ class BBoxUtilsTest {
         val invalid = GeoBox.parseOsmParam("invalid,bbox,format")
         assertNull(invalid)
     }
+
+    @Test
+    fun `isSinglePoint identifies single node points and centers correctly`() {
+        val singlePoint = GeoBox(west = 12.345, south = 45.678, east = 12.345, north = 45.678)
+        assertTrue(singlePoint.isSinglePoint())
+        assertEquals(45.678, singlePoint.centerLat(), 0.00001)
+        assertEquals(12.345, singlePoint.centerLon(), 0.00001)
+
+        val areaBox = GeoBox(west = 12.30, south = 45.60, east = 12.40, north = 45.70)
+        assertFalse(areaBox.isSinglePoint())
+        assertEquals(45.65, areaBox.centerLat(), 0.00001)
+        assertEquals(12.35, areaBox.centerLon(), 0.00001)
+    }
 }

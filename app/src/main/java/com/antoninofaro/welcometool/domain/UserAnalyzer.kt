@@ -18,6 +18,7 @@ data class UserAnalysis(
     val isWelcomed: Boolean = false,
     val osmchaLikes: Int,
     val osmchaDislikes: Int,
+    val blocksReceived: Int,
     val accountAge: Long,
 )
 
@@ -27,7 +28,6 @@ object UserAnalyzer {
     private const val NEWCOMER_DAYS_MS = 60L * ONE_DAY_MS
     private const val RETURNING_DAYS_MS = 365L * ONE_DAY_MS
     private const val POWER_USER_EDITS = 1000
-    private const val RETURNING_EDITS_MAX = 300
 
     fun analyze(
         user: OsmUser,
@@ -43,7 +43,8 @@ object UserAnalyzer {
         val totalEdits = user.changesets?.count ?: 0
 
         // Solution 3: Checking if the user has a recent > 365 days gap between consecutive edits
-        val sortedDates = userChangesets.mapNotNull { parseIsoDateToMillis(it.createdAt) }.sortedDescending()
+        val sortedDates =
+            userChangesets.mapNotNull { parseIsoDateToMillis(it.createdAt) }.sortedDescending()
         var hasRecentLargeGap = false
         for (i in 0 until sortedDates.size - 1) {
             val newer = sortedDates[i]
@@ -56,17 +57,15 @@ object UserAnalyzer {
             }
         }
         if (sortedDates.size == 1 && accountAge > RETURNING_DAYS_MS) {
-             val onlyEdit = sortedDates[0]
-             if (now - onlyEdit < NEWCOMER_DAYS_MS) {
-                 hasRecentLargeGap = true
-             }
+            val onlyEdit = sortedDates[0]
+            if (now - onlyEdit < NEWCOMER_DAYS_MS) {
+                hasRecentLargeGap = true
+            }
         }
 
-        val isNewcomer = accountAge < NEWCOMER_DAYS_MS
         val isPowerUser = totalEdits > POWER_USER_EDITS
-        val isReturning = !isNewcomer && !isPowerUser && (
-            hasRecentLargeGap || (accountAge > RETURNING_DAYS_MS && totalEdits < RETURNING_EDITS_MAX)
-        )
+        val isNewcomer = !isPowerUser && accountAge < NEWCOMER_DAYS_MS
+        val isReturning = !isNewcomer && !isPowerUser && hasRecentLargeGap
         val isRegular = !isNewcomer && !isReturning && !isPowerUser
 
         return UserAnalysis(
@@ -79,6 +78,7 @@ object UserAnalyzer {
             lastActiveDate = recentChangeset?.createdAt ?: userChangesets.firstOrNull()?.createdAt,
             osmchaLikes = osmchaLikes,
             osmchaDislikes = osmchaDislikes,
+            blocksReceived = user.blocks?.received?.count ?: 0,
             isWelcomed = isWelcomed,
             accountAge = accountAge
         )

@@ -191,8 +191,9 @@ class OsmRepositoryTest {
 
         // Then
         assertThat(result).isInstanceOf(Result.Success::class.java)
-        assertThat(result.getOrNull()?.displayName).isEqualTo(username)
-        assertThat(result.getOrNull()?.id).isEqualTo(123L)
+        assertThat(result.getOrNull()?.user?.displayName).isEqualTo(username)
+        assertThat(result.getOrNull()?.user?.id).isEqualTo(123L)
+        assertThat(result.getOrNull()?.latestChangeset?.id).isEqualTo(1L)
     }
 
     @Test

@@ -33,6 +33,11 @@ data class AppSettings(
     val showNewChangesetNotifications: Boolean = false,
     val individualChangesetNotifications: Boolean = false,
     val notificationAutoDismissHours: Int = 0,
+    val notifyOnFirstUserSighting: Boolean = false,
+    val notifyOnNewUserAreaActivity: Boolean = true,
+    val notifyOnNoviceChangesetsOnly: Boolean = false,
+    val quietHoursEnabled: Boolean = false,
+    val filterEditorQuery: String = "",
     val minChangesetsFilter: Int = 0,
     val cacheEnabledOsmApi: Boolean = true,
     val cacheEnabledOsmCha: Boolean = true,
@@ -40,13 +45,14 @@ data class AppSettings(
     val cacheEnabledAvatar: Boolean = true,
     val osmchaToken: String = "",
     val verifiedOsmchaUsername: String = "",
-    val osmchaChangesetsLimit: Int = 100,
     val lastKnownChangesetId: Long = 0L,
     val lastKnownChangesetDate: String = "",
     val lastSyncStartTimeMs: Long = 0L,
     val lastPhaseBTimeMs: Long = 0L,
     val isHistoricalExhausted: Boolean = false,
     val osmchaAutoRefreshDays: Int = 1,
+    val fetchChangesetDiffs: Boolean = false,
+    val fetchChangesetDetailsFromOsmcha: Boolean = false,
     val monitoringAreas: List<MonitoringArea> = defaultMonitoringAreas(),
     val isOnboardingCompleted: Boolean = false,
     val isLoaded: Boolean = false,
@@ -106,6 +112,14 @@ class SettingsRepository @Inject constructor(
             booleanPreferencesKey("individual_changeset_notifications")
         private val NOTIFICATION_AUTO_DISMISS_HOURS =
             intPreferencesKey("notification_auto_dismiss_hours")
+        private val NOTIFY_ON_FIRST_USER_SIGHTING =
+            booleanPreferencesKey("notify_on_first_user_sighting")
+        private val NOTIFY_ON_NEW_USER_AREA_ACTIVITY =
+            booleanPreferencesKey("notify_on_new_user_area_activity")
+        private val NOTIFY_ON_NOVICE_CHANGESETS_ONLY =
+            booleanPreferencesKey("notify_on_novice_changesets_only")
+        private val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
+        private val FILTER_EDITOR_QUERY = stringPreferencesKey("filter_editor_query")
         private val MIN_CHANGESETS_FILTER = intPreferencesKey("min_changesets_filter")
         private val CACHE_ENABLED = booleanPreferencesKey("cache_enabled") // legacy
         private val CACHE_ENABLED_OSM_API = booleanPreferencesKey("cache_enabled_osm_api")
@@ -115,13 +129,15 @@ class SettingsRepository @Inject constructor(
 
         private val VERIFIED_OSMCHA_USERNAME = stringPreferencesKey("verified_osmcha_username")
 
-        private val OSMCHA_CHANGESETS_LIMIT = intPreferencesKey("osmcha_changesets_limit")
         private val LAST_KNOWN_CHANGESET_ID = longPreferencesKey("last_known_changeset_id")
         private val LAST_KNOWN_CHANGESET_DATE = stringPreferencesKey("last_known_changeset_date")
         private val LAST_SYNC_START_TIME_MS = longPreferencesKey("last_sync_start_time_ms")
         private val LAST_PHASE_B_TIME_MS = longPreferencesKey("last_phase_b_time_ms")
         private val IS_HISTORICAL_EXHAUSTED = booleanPreferencesKey("is_historical_exhausted")
         private val OSMCHA_AUTO_REFRESH_DAYS = intPreferencesKey("osmcha_auto_refresh_days")
+        private val FETCH_CHANGESET_DIFFS = booleanPreferencesKey("fetch_changeset_diffs")
+        private val FETCH_CHANGESET_DETAILS_FROM_OSMCHA =
+            booleanPreferencesKey("fetch_changeset_details_from_osmcha")
         private val MONITORING_AREAS_JSON = stringPreferencesKey("monitoring_areas_json")
         private val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
@@ -129,7 +145,7 @@ class SettingsRepository @Inject constructor(
     val settingsFlow: Flow<AppSettings> = dataStore.data.map { preferences ->
         // Legacy migration
         val legacyCacheEnabled = preferences[CACHE_ENABLED]
-        
+
         val cacheOsmApi = preferences[CACHE_ENABLED_OSM_API] ?: legacyCacheEnabled ?: true
         val cacheOsmCha = preferences[CACHE_ENABLED_OSMCHA] ?: legacyCacheEnabled ?: true
         val cacheNominatim = preferences[CACHE_ENABLED_NOMINATIM] ?: legacyCacheEnabled ?: true
@@ -146,6 +162,11 @@ class SettingsRepository @Inject constructor(
         val defaultAreaName = preferences[DEFAULT_AREA_NAME] ?: Constants.DEFAULT_AREA_NAME
         val monitoringAreas = getMonitoringAreas(preferences)
 
+        val token = secureTokenStorage.getOsmchaToken()
+        val verifiedUsername = preferences[VERIFIED_OSMCHA_USERNAME] ?: ""
+        val isOsmchaVerified = token.isNotBlank() && verifiedUsername.isNotBlank()
+        val rawOsmchaToggle = preferences[FETCH_CHANGESET_DETAILS_FROM_OSMCHA] ?: false
+
         AppSettings(
             themeMode = preferences[THEME_MODE] ?: "system",
             dynamicColor = preferences[DYNAMIC_COLOR] ?: false,
@@ -155,22 +176,29 @@ class SettingsRepository @Inject constructor(
             defaultAreaName = defaultAreaName,
             showNotifications = preferences[SHOW_NOTIFICATIONS] ?: false,
             showNewChangesetNotifications = preferences[SHOW_NEW_CHANGESET_NOTIFICATIONS] ?: false,
-            individualChangesetNotifications = preferences[INDIVIDUAL_CHANGESET_NOTIFICATIONS] ?: false,
+            individualChangesetNotifications = preferences[INDIVIDUAL_CHANGESET_NOTIFICATIONS]
+                ?: false,
             notificationAutoDismissHours = preferences[NOTIFICATION_AUTO_DISMISS_HOURS] ?: 0,
+            notifyOnFirstUserSighting = preferences[NOTIFY_ON_FIRST_USER_SIGHTING] ?: false,
+            notifyOnNewUserAreaActivity = preferences[NOTIFY_ON_NEW_USER_AREA_ACTIVITY] ?: true,
+            notifyOnNoviceChangesetsOnly = preferences[NOTIFY_ON_NOVICE_CHANGESETS_ONLY] ?: false,
+            quietHoursEnabled = preferences[QUIET_HOURS_ENABLED] ?: false,
+            filterEditorQuery = preferences[FILTER_EDITOR_QUERY] ?: "",
             minChangesetsFilter = preferences[MIN_CHANGESETS_FILTER] ?: 0,
             cacheEnabledOsmApi = cacheOsmApi,
             cacheEnabledOsmCha = cacheOsmCha,
             cacheEnabledNominatim = cacheNominatim,
             cacheEnabledAvatar = cacheAvatar,
-            osmchaToken = secureTokenStorage.getOsmchaToken(),
-            verifiedOsmchaUsername = preferences[VERIFIED_OSMCHA_USERNAME] ?: "",
-            osmchaChangesetsLimit = preferences[OSMCHA_CHANGESETS_LIMIT] ?: 100,
+            osmchaToken = token,
+            verifiedOsmchaUsername = verifiedUsername,
             lastKnownChangesetId = preferences[LAST_KNOWN_CHANGESET_ID] ?: 0L,
             lastKnownChangesetDate = preferences[LAST_KNOWN_CHANGESET_DATE] ?: "",
             lastSyncStartTimeMs = preferences[LAST_SYNC_START_TIME_MS] ?: 0L,
             lastPhaseBTimeMs = preferences[LAST_PHASE_B_TIME_MS] ?: 0L,
             isHistoricalExhausted = preferences[IS_HISTORICAL_EXHAUSTED] ?: false,
             osmchaAutoRefreshDays = preferences[OSMCHA_AUTO_REFRESH_DAYS] ?: 1,
+            fetchChangesetDiffs = preferences[FETCH_CHANGESET_DIFFS] ?: false,
+            fetchChangesetDetailsFromOsmcha = rawOsmchaToggle && isOsmchaVerified,
             monitoringAreas = monitoringAreas,
             isOnboardingCompleted = preferences[ONBOARDING_COMPLETED] ?: false,
             isLoaded = true,
@@ -266,6 +294,21 @@ class SettingsRepository @Inject constructor(
     suspend fun updateNotificationAutoDismissHours(hours: Int) =
         updatePreference(NOTIFICATION_AUTO_DISMISS_HOURS, hours)
 
+    suspend fun updateNotifyOnFirstUserSighting(enabled: Boolean) =
+        updatePreference(NOTIFY_ON_FIRST_USER_SIGHTING, enabled)
+
+    suspend fun updateNotifyOnNewUserAreaActivity(enabled: Boolean) =
+        updatePreference(NOTIFY_ON_NEW_USER_AREA_ACTIVITY, enabled)
+
+    suspend fun updateNotifyOnNoviceChangesetsOnly(enabled: Boolean) =
+        updatePreference(NOTIFY_ON_NOVICE_CHANGESETS_ONLY, enabled)
+
+    suspend fun updateQuietHoursEnabled(enabled: Boolean) =
+        updatePreference(QUIET_HOURS_ENABLED, enabled)
+
+    suspend fun updateFilterEditorQuery(query: String) =
+        updatePreference(FILTER_EDITOR_QUERY, query)
+
     suspend fun updateMinChangesetsFilter(min: Int) = updatePreference(MIN_CHANGESETS_FILTER, min)
 
     suspend fun updateCacheCategoryEnabled(categoryId: String, enabled: Boolean) {
@@ -273,10 +316,18 @@ class SettingsRepository @Inject constructor(
             // Materialize legacy flag into new flags before deleting it
             if (preferences.contains(CACHE_ENABLED)) {
                 val legacy = preferences[CACHE_ENABLED] ?: true
-                if (!preferences.contains(CACHE_ENABLED_OSM_API)) preferences[CACHE_ENABLED_OSM_API] = legacy
-                if (!preferences.contains(CACHE_ENABLED_OSMCHA)) preferences[CACHE_ENABLED_OSMCHA] = legacy
-                if (!preferences.contains(CACHE_ENABLED_NOMINATIM)) preferences[CACHE_ENABLED_NOMINATIM] = legacy
-                if (!preferences.contains(CACHE_ENABLED_AVATAR)) preferences[CACHE_ENABLED_AVATAR] = legacy
+                if (!preferences.contains(CACHE_ENABLED_OSM_API)) {
+                    preferences[CACHE_ENABLED_OSM_API] = legacy
+                }
+                if (!preferences.contains(CACHE_ENABLED_OSMCHA)) {
+                    preferences[CACHE_ENABLED_OSMCHA] = legacy
+                }
+                if (!preferences.contains(CACHE_ENABLED_NOMINATIM)) {
+                    preferences[CACHE_ENABLED_NOMINATIM] = legacy
+                }
+                if (!preferences.contains(CACHE_ENABLED_AVATAR)) {
+                    preferences[CACHE_ENABLED_AVATAR] = legacy
+                }
                 preferences.remove(CACHE_ENABLED)
             }
 
@@ -331,9 +382,6 @@ class SettingsRepository @Inject constructor(
         updatePreference(VERIFIED_OSMCHA_USERNAME, "")
     }
 
-    suspend fun updateOsmchaChangesetsLimit(limit: Int) =
-        updatePreference(OSMCHA_CHANGESETS_LIMIT, limit)
-
     suspend fun updateLastKnownChangesetId(id: Long) = updatePreference(LAST_KNOWN_CHANGESET_ID, id)
 
     suspend fun updateLastKnownChangesetDate(date: String) =
@@ -350,6 +398,12 @@ class SettingsRepository @Inject constructor(
 
     suspend fun updateOsmchaAutoRefreshDays(days: Int) =
         updatePreference(OSMCHA_AUTO_REFRESH_DAYS, days)
+
+    suspend fun updateFetchChangesetDiffs(enabled: Boolean) =
+        updatePreference(FETCH_CHANGESET_DIFFS, enabled)
+
+    suspend fun updateFetchChangesetDetailsFromOsmcha(enabled: Boolean) =
+        updatePreference(FETCH_CHANGESET_DETAILS_FROM_OSMCHA, enabled)
 
     suspend fun updateOnboardingCompleted(completed: Boolean) =
         updatePreference(ONBOARDING_COMPLETED, completed)

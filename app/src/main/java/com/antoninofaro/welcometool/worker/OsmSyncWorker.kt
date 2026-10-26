@@ -4,22 +4,28 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.antoninofaro.welcometool.data.cache.CacheSizeCalculator
+import com.antoninofaro.welcometool.data.entity.UserEntity
+import com.antoninofaro.welcometool.data.local.dao.UserDao
 import com.antoninofaro.welcometool.data.model.OsmChangeset
+import com.antoninofaro.welcometool.data.model.OsmUser
+import com.antoninofaro.welcometool.data.repository.AppSettings
 import com.antoninofaro.welcometool.data.repository.NotifiedUserStorage
 import com.antoninofaro.welcometool.data.repository.OsmRepository
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
+import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
+import com.antoninofaro.welcometool.data.network.interceptor.RateLimitException
 import com.antoninofaro.welcometool.domain.ChangesetSyncManager
 import com.antoninofaro.welcometool.domain.UserAnalyzer
+import com.antoninofaro.welcometool.utils.NetworkStats
 import com.antoninofaro.welcometool.utils.NotificationHelper
+import com.antoninofaro.welcometool.utils.WorkerUtils
+import com.antoninofaro.welcometool.utils.toEntity
+import com.antoninofaro.welcometool.utils.toOsmUser
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import timber.log.Timber
 import com.antoninofaro.welcometool.data.model.Result as ApiResult
 
@@ -29,13 +35,17 @@ class OsmSyncWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val syncManager: ChangesetSyncManager,
     private val osmRepository: OsmRepository,
+    private val userDao: UserDao,
     private val settingsRepository: SettingsRepository,
     private val notificationHelper: NotificationHelper,
-    private val notifiedUserStorage: NotifiedUserStorage
+    private val notifiedUserStorage: NotifiedUserStorage,
+    private val welcomedUserStorage: WelcomedUserStorage,
+    private val cacheSizeCalculator: CacheSizeCalculator
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
-        private const val SEMAPHORE_LIMIT = 6
+        private const val USER_FETCH_BATCH_SIZE = 50 // OSM users.json accepts up to 100 ids
+        private const val USER_CACHE_TTL_MS = 24 * 60 * 60 * 1000L
     }
 
     override suspend fun doWork(): Result {
@@ -43,6 +53,14 @@ class OsmSyncWorker @AssistedInject constructor(
 
         return try {
             val settings = settingsRepository.settingsFlow.first()
+
+            val elapsedSinceLastSync = System.currentTimeMillis() - settings.lastSyncStartTimeMs
+            if (settings.lastSyncStartTimeMs > 0L &&
+                elapsedSinceLastSync in 0 until ChangesetSyncManager.MIN_SYNC_INTERVAL_MS
+            ) {
+                Timber.d("Sync skipped: last sync %d min ago", elapsedSinceLastSync / 60_000L)
+                return Result.success()
+            }
 
             val syncResult = syncManager.executePhaseA(bbox = settings.defaultBBox)
             if (syncResult !is ApiResult.Success) {
@@ -53,13 +71,20 @@ class OsmSyncWorker @AssistedInject constructor(
 
             syncManager.executePhaseB(bbox = settings.defaultBBox)
 
+            try {
+                cacheSizeCalculator.enforceRoomRetention()
+            } catch (e: Exception) {
+                // Retention is best-effort: never retry a whole sync because of it.
+                Timber.w(e, "Room retention check failed")
+            }
+
             val hasNewChangesets = checkNewChangesets(allChangesets, settings)
             checkNewMappers(allChangesets, settings)
 
             Timber.i("Scan metrics: changesets=%d result=success", allChangesets.size)
 
             if (hasNewChangesets) {
-                com.antoninofaro.welcometool.utils.WorkerUtils.scheduleOsmSyncWorker(
+                WorkerUtils.scheduleOsmSyncWorker(
                     applicationContext,
                     settings.autoRefreshInterval,
                     settings.autoRefresh
@@ -67,8 +92,11 @@ class OsmSyncWorker @AssistedInject constructor(
             } else {
                 val slowInterval = 120 // 2 hours
                 if (settings.autoRefreshInterval < slowInterval) {
-                    Timber.d("No new changesets, applying dynamic backoff to %d minutes", slowInterval)
-                    com.antoninofaro.welcometool.utils.WorkerUtils.scheduleOsmSyncWorker(
+                    Timber.d(
+                        "No new changesets, applying dynamic backoff to %d minutes",
+                        slowInterval
+                    )
+                    WorkerUtils.scheduleOsmSyncWorker(
                         applicationContext,
                         slowInterval,
                         settings.autoRefresh
@@ -76,11 +104,15 @@ class OsmSyncWorker @AssistedInject constructor(
                 }
             }
 
+            NetworkStats.log("OsmSyncWorker")
             Result.success()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: com.antoninofaro.welcometool.di.RateLimitException) {
-            Timber.w("RateLimitException in OsmSyncWorker, returning Result.retry(). Retry after: ${e.retryAfterSeconds}s")
+        } catch (e: RateLimitException) {
+            Timber.w(
+                "RateLimitException in OsmSyncWorker, returning Result.retry(). Retry after: %ds",
+                e.retryAfterSeconds
+            )
             Result.retry()
         } catch (e: Exception) {
             Timber.e(e, "Error during OsmSyncWorker execution")
@@ -90,7 +122,7 @@ class OsmSyncWorker @AssistedInject constructor(
 
     private suspend fun checkNewChangesets(
         changesets: List<OsmChangeset>,
-        settings: com.antoninofaro.welcometool.data.repository.AppSettings
+        settings: AppSettings
     ): Boolean {
         val lastKnownId = settings.lastKnownChangesetId
         val maxId = changesets.maxOfOrNull { it.id } ?: return false
@@ -99,9 +131,29 @@ class OsmSyncWorker @AssistedInject constructor(
             val newChangesets = changesets.filter { it.id > lastKnownId }
             Timber.d("New changesets found: ${newChangesets.size}")
 
-            if (lastKnownId != 0L && settings.showNewChangesetNotifications && newChangesets.isNotEmpty()) {
-                notificationHelper.createNotificationChannel()
-                notificationHelper.sendNewChangesetsNotification(newChangesets, settings.individualChangesetNotifications, settings.notificationAutoDismissHours)
+            if (lastKnownId != 0L &&
+                settings.showNewChangesetNotifications &&
+                newChangesets.isNotEmpty()
+            ) {
+                val excludedEditors = settings.filterEditorQuery.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+                val filteredChangesets = newChangesets.filter { cs ->
+                    val tags = cs.tags?.toString()?.lowercase() ?: ""
+                    val createdBy = cs.tags?.get("created_by")?.lowercase() ?: ""
+                    if (excludedEditors.isNotEmpty() && excludedEditors.any { tags.contains(it) || createdBy.contains(it) }) {
+                        return@filter false
+                    }
+                    true
+                }
+
+                if (filteredChangesets.isNotEmpty()) {
+                    notificationHelper.createNotificationChannel()
+                    notificationHelper.sendNewChangesetsNotification(
+                        newChangesets = filteredChangesets,
+                        individual = settings.individualChangesetNotifications,
+                        autoDismissHours = settings.notificationAutoDismissHours,
+                        quietHours = settings.quietHoursEnabled
+                    )
+                }
             }
 
             val newest = changesets.maxByOrNull { it.createdAt } ?: return true
@@ -116,68 +168,82 @@ class OsmSyncWorker @AssistedInject constructor(
 
     private suspend fun checkNewMappers(
         changesets: List<OsmChangeset>,
-        settings: com.antoninofaro.welcometool.data.repository.AppSettings
+        settings: AppSettings
     ) {
         if (!settings.showNotifications) {
             Timber.d("Notifications disabled in settings")
             return
         }
 
-        val uniqueUids = changesets.mapTo(mutableSetOf()) { it.uid }
         val notifiedIds = notifiedUserStorage.getAllNotifiedIds()
-        val changesetsByUid = changesets.reversed().associateBy { it.uid }
-        val semaphore = Semaphore(SEMAPHORE_LIMIT)
+        val candidateUids = changesets.mapTo(mutableSetOf()) { it.uid }
+            .filterNot { notifiedIds.contains(it.toString()) }
+        if (candidateUids.isEmpty()) return
 
-        val (newlyNotified, newcomers) = coroutineScope {
-            uniqueUids
-                .filterNot { notifiedIds.contains(it.toString()) }
-                .map { uid ->
-                    async {
-                        semaphore.withPermit {
-                            processNewcomer(uid, changesets, changesetsByUid, settings)
-                        }
-                    }
-                }
-                .awaitAll()
-                .filterNotNull()
-                .fold(LinkedHashSet<Long>() to mutableListOf<Triple<Long, String, String>>()) { (ids, names), result ->
-                    ids.add(result.first)
-                    names.add(result.second)
-                    ids to names
-                }
+        // Only users missing from Room or older than the TTL need a network call.
+        val now = System.currentTimeMillis()
+        val cachedById = userDao.getUsersByIdsChunked(candidateUids.toSet()).associateBy { it.id }
+        val staleUids = candidateUids.filter { uid ->
+            val cached = cachedById[uid]
+            cached == null || (now - cached.lastUpdated) > USER_CACHE_TTL_MS
         }
 
+        val fetchedById = mutableMapOf<Long, OsmUser>()
+        staleUids.chunked(USER_FETCH_BATCH_SIZE).forEach { chunk ->
+            val result = osmRepository.fetchUsersDetails(chunk)
+            val error = result.exceptionOrNull()
+            if (error is RateLimitException) throw error
+            result.getOrNull()?.forEach { fetchedById[it.id] = it }
+        }
+
+        val changesetsByUid = changesets.groupBy { it.uid }
+        val welcomedIds = welcomedUserStorage.getAllWelcomedIds()
+        val newcomers = mutableListOf<Triple<Long, String, String>>()
+        val newlyNotified = mutableSetOf<Long>()
+        val usersToPersist = mutableListOf<UserEntity>()
+
+        candidateUids.forEach { uid ->
+            val user = fetchedById[uid] ?: cachedById[uid]?.toOsmUser() ?: return@forEach
+            val userChangesets = changesetsByUid[uid].orEmpty()
+            val analysis = UserAnalyzer.analyze(
+                user = user,
+                userChangesets = userChangesets,
+                recentChangeset = userChangesets.maxByOrNull { it.id },
+                isWelcomed = welcomedIds.contains(uid.toString())
+            )
+
+            if (analysis.isNewcomer) {
+                Timber.d("New mapper detected: ${user.displayName}")
+                newlyNotified.add(uid)
+                newcomers.add(Triple(uid, user.displayName, settings.defaultAreaName))
+            }
+
+            if (fetchedById.containsKey(uid)) {
+                // Persist so the UI reuses this profile instead of fetching it again.
+                val entity = user.toEntity(analysis)
+                val cached = cachedById[uid]
+                usersToPersist.add(
+                    if (cached == null) entity else entity.copy(
+                        osmchaLikes = cached.osmchaLikes,
+                        osmchaDislikes = cached.osmchaDislikes,
+                        osmchaLastChecked = cached.osmchaLastChecked,
+                        // users.json carries no blocks: keep what the detail fetch found
+                        blocksReceived = maxOf(cached.blocksReceived, entity.blocksReceived)
+                    )
+                )
+            }
+        }
+
+        if (usersToPersist.isNotEmpty()) userDao.insertUsers(usersToPersist)
+
         if (newcomers.isNotEmpty()) {
-            notificationHelper.sendNewMapperNotification(newcomers, settings.notificationAutoDismissHours)
+            notificationHelper.sendNewMapperNotification(
+                newcomers = newcomers,
+                autoDismissHours = settings.notificationAutoDismissHours,
+                quietHours = settings.quietHoursEnabled
+            )
         }
 
         notifiedUserStorage.markAsNotifiedBatch(newlyNotified)
-    }
-
-    private suspend fun processNewcomer(
-        uid: Long,
-        allChangesets: List<OsmChangeset>,
-        changesetsByUid: Map<Long, OsmChangeset>,
-        settings: com.antoninofaro.welcometool.data.repository.AppSettings
-    ): Pair<Long, Triple<Long, String, String>>? = coroutineScope {
-        val userResult = osmRepository.fetchUserDetail(uid)
-        if (userResult.isError && userResult.exceptionOrNull() is com.antoninofaro.welcometool.di.RateLimitException) {
-            throw userResult.exceptionOrNull() as com.antoninofaro.welcometool.di.RateLimitException
-        }
-        val user = when (userResult) {
-            is ApiResult.Success -> userResult.data
-            else -> return@coroutineScope null
-        }
-
-        val recentCs = changesetsByUid[uid]
-        val userChangesets = allChangesets.filter { it.uid == uid }
-        val analysis = UserAnalyzer.analyze(user, userChangesets, recentCs)
-
-        if (analysis.isNewcomer) {
-            Timber.d("New mapper detected: ${user.displayName}")
-            uid to Triple(uid, user.displayName, settings.defaultAreaName)
-        } else {
-            null
-        }
     }
 }
