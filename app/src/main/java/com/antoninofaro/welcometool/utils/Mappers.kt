@@ -8,7 +8,7 @@ import com.antoninofaro.welcometool.data.model.CountWrapper
 import com.antoninofaro.welcometool.data.model.OsmUser
 import com.antoninofaro.welcometool.data.model.UserImage
 import com.antoninofaro.welcometool.domain.UserAnalysis
-import com.antoninofaro.welcometool.ui.screens.UserUiModel
+import com.antoninofaro.welcometool.ui.screens.userlist.UserUiModel
 import kotlinx.serialization.json.Json
 
 fun ChangesetEntity.toUiModel(isOnline: Boolean): ChangesetUiModel {
@@ -53,12 +53,18 @@ fun UserEntity.toAnalysis(lastActiveDateOverride: String? = lastActiveDate): Use
         lastActiveDate = lastActiveDateOverride,
         osmchaLikes = osmchaLikes,
         osmchaDislikes = osmchaDislikes,
+        blocksReceived = blocksReceived,
         isWelcomed = isWelcomed
     )
 }
 
 fun UserEntity.toUiModel(): UserUiModel {
-    return UserUiModel(this.toOsmUser(), this.toAnalysis(), this.lastUpdated, this.osmchaLastChecked)
+    return UserUiModel(
+        this.toOsmUser(),
+        this.toAnalysis(),
+        this.lastUpdated,
+        this.osmchaLastChecked
+    )
 }
 
 fun UserAreaActivityWithUser.toUiModel(): UserUiModel {
@@ -86,6 +92,7 @@ fun OsmUser.toEntity(analysis: UserAnalysis): UserEntity {
         lastActiveDate = analysis.lastActiveDate,
         osmchaLikes = analysis.osmchaLikes,
         osmchaDislikes = analysis.osmchaDislikes,
+        blocksReceived = analysis.blocksReceived,
         isWelcomed = analysis.isWelcomed,
         imgUrl = img?.href,
         etag = null, // Set in repo or dao

@@ -28,6 +28,13 @@ data class GeoBox(
         return o.west <= east && o.east >= west && o.south <= north && o.north >= south
     }
 
+    fun isSinglePoint(threshold: Double = 1e-6): Boolean {
+        return (north - south) < threshold && (east - west) < threshold
+    }
+
+    fun centerLat(): Double = (south + north) / 2.0
+    fun centerLon(): Double = (west + east) / 2.0
+
     companion object {
         fun fromNominatim(boundingBox: List<String>): GeoBox {
             require(boundingBox.size >= 4) { "Nominatim boundingBox must have at least 4 elements" }

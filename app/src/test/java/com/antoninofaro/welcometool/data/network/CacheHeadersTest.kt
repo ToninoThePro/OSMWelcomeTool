@@ -1,7 +1,7 @@
 package com.antoninofaro.welcometool.data.network
 
-import com.antoninofaro.welcometool.di.OsmCacheControlInterceptor
-import com.antoninofaro.welcometool.di.OsmChaCacheControlInterceptor
+import com.antoninofaro.welcometool.data.network.interceptor.OsmCacheControlInterceptor
+import com.antoninofaro.welcometool.data.network.interceptor.OsmChaCacheControlInterceptor
 import com.google.common.truth.Truth.assertThat
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse

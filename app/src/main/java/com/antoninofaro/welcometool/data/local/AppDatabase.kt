@@ -15,7 +15,12 @@ import com.antoninofaro.welcometool.data.local.dao.ChangesetDao
 import com.antoninofaro.welcometool.data.local.dao.UserDao
 
 @Database(
-    entities = [UserEntity::class, UserAreaActivityEntity::class, ChangesetEntity::class, AreaSyncStateEntity::class],
+    entities = [
+        UserEntity::class,
+        UserAreaActivityEntity::class,
+        ChangesetEntity::class,
+        AreaSyncStateEntity::class
+    ],
     version = 2,
     exportSchema = true
 )
@@ -29,8 +34,29 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE users ADD COLUMN etag TEXT")
                 db.execSQL("ALTER TABLE users ADD COLUMN last_modified TEXT")
-                db.execSQL("CREATE TABLE IF NOT EXISTS `changesets` (`id` INTEGER NOT NULL, `bbox` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `closedAt` TEXT, `open` INTEGER NOT NULL, `user` TEXT NOT NULL, `uid` INTEGER NOT NULL, `minLat` REAL, `minLon` REAL, `maxLat` REAL, `maxLon` REAL, `numChanges` INTEGER NOT NULL, `commentsCount` INTEGER NOT NULL, `tagsJson` TEXT, `osmchaScore` INTEGER, `osmchaIsSuspect` INTEGER NOT NULL, `osmchaHarmful` INTEGER, `osmchaReasonsJson` TEXT, `createCount` INTEGER NOT NULL, `modifyCount` INTEGER NOT NULL, `deleteCount` INTEGER NOT NULL, `isOsmchaChecked` INTEGER NOT NULL, `stopTracking` INTEGER NOT NULL, `fetchSource` TEXT NOT NULL, `lastUpdated` INTEGER NOT NULL, `etag` TEXT, `last_modified` TEXT, PRIMARY KEY(`id`))")
-                db.execSQL("CREATE TABLE IF NOT EXISTS `area_sync_state` (`bbox` TEXT NOT NULL, `forwardCursorId` INTEGER NOT NULL, `forwardCursorDate` TEXT NOT NULL, `backwardCursorDate` TEXT, `isHistoricalExhausted` INTEGER NOT NULL, `lastPhaseBTimeMs` INTEGER NOT NULL, `lastSyncStartTimeMs` INTEGER NOT NULL, PRIMARY KEY(`bbox`))")
+                db.execSQL("ALTER TABLE users ADD COLUMN blocksReceived INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `changesets` (`id` INTEGER NOT NULL, " +
+                        "`bbox` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `closedAt` TEXT, " +
+                        "`open` INTEGER NOT NULL, `user` TEXT NOT NULL, `uid` INTEGER NOT NULL, " +
+                        "`minLat` REAL, `minLon` REAL, `maxLat` REAL, `maxLon` REAL, " +
+                        "`numChanges` INTEGER NOT NULL, `commentsCount` INTEGER NOT NULL, " +
+                        "`tagsJson` TEXT, `osmchaScore` INTEGER, " +
+                        "`osmchaIsSuspect` INTEGER NOT NULL, `osmchaHarmful` INTEGER, " +
+                        "`osmchaReasonsJson` TEXT, `createCount` INTEGER NOT NULL, " +
+                        "`modifyCount` INTEGER NOT NULL, `deleteCount` INTEGER NOT NULL, " +
+                        "`isOsmchaChecked` INTEGER NOT NULL, `osmchaCheckUser` TEXT, " +
+                        "`stopTracking` INTEGER NOT NULL, `fetchSource` TEXT NOT NULL, " +
+                        "`lastUpdated` INTEGER NOT NULL, `etag` TEXT, `last_modified` TEXT, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `area_sync_state` (`bbox` TEXT NOT NULL, " +
+                        "`forwardCursorId` INTEGER NOT NULL, `forwardCursorDate` TEXT NOT NULL, " +
+                        "`backwardCursorDate` TEXT, `isHistoricalExhausted` INTEGER NOT NULL, " +
+                        "`lastPhaseBTimeMs` INTEGER NOT NULL, `lastSyncStartTimeMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`bbox`))"
+                )
             }
         }
 

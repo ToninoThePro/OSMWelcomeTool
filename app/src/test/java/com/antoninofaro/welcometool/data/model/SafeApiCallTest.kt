@@ -27,7 +27,7 @@ class SafeApiCallTest {
         assertThat((result as Result.Error).exception).hasMessageThat().isEqualTo("boom")
         assertThat(result.isError).isTrue()
         assertThat(result.isSuccess).isFalse()
-        assertThat((result as Result.Error).exception).isNotNull()
+        assertThat(result.exception).isNotNull()
     }
 
     @Test(expected = CancellationException::class)

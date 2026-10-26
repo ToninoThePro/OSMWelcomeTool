@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <exclude domain="sharedpref" path="secure_tokens.xml" />
-    <exclude domain="database" path="osm_welcome_database" />
-    <exclude domain="database" path="osm_welcome_database-wal" />
-    <exclude domain="database" path="osm_welcome_database-shm" />
-    <exclude domain="file" path="datastore" />
+    <exclude
+        domain="sharedpref"
+        path="secure_tokens.xml" />
+    <exclude
+        domain="database"
+        path="osm_welcome_database" />
+    <exclude
+        domain="database"
+        path="osm_welcome_database-wal" />
+    <exclude
+        domain="database"
+        path="osm_welcome_database-shm" />
+    <exclude
+        domain="file"
+        path="datastore" />
 </full-backup-content>
 

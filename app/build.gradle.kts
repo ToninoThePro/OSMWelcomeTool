@@ -26,7 +26,11 @@ android {
 
         buildConfigField("String", "OSM_API_BASE_URL", "\"https://api.openstreetmap.org/\"")
         buildConfigField("String", "OSMCHA_API_BASE_URL", "\"https://osmcha.org/api/v1/\"")
-        buildConfigField("String", "NOMINATIM_API_BASE_URL", "\"https://nominatim.openstreetmap.org/\"")
+        buildConfigField(
+            "String",
+            "NOMINATIM_API_BASE_URL",
+            "\"https://nominatim.openstreetmap.org/\""
+        )
     }
 
     buildTypes {
@@ -70,11 +74,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    implementation(libs.androidx.room.paging)
 
-    // Paging 3
-    implementation(libs.androidx.paging.runtime)
-    implementation(libs.androidx.paging.compose)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

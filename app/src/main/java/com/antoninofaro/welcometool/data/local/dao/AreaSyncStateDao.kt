@@ -13,7 +13,7 @@ interface AreaSyncStateDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(state: AreaSyncStateEntity)
-    
+
     @Query("UPDATE area_sync_state SET isHistoricalExhausted = :exhausted WHERE bbox = :bbox")
     suspend fun updateIsHistoricalExhausted(bbox: String, exhausted: Boolean)
 }

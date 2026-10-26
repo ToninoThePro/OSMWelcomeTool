@@ -2,7 +2,9 @@ package com.antoninofaro.welcometool.di
 
 import android.content.Context
 import com.antoninofaro.welcometool.data.local.AppDatabase
-
+import com.antoninofaro.welcometool.data.local.dao.AreaSyncStateDao
+import com.antoninofaro.welcometool.data.local.dao.ChangesetDao
+import com.antoninofaro.welcometool.data.local.dao.UserDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,16 +23,15 @@ object DatabaseModule {
 
     @Singleton
     @Provides
-    fun provideUserDao(appDatabase: AppDatabase): com.antoninofaro.welcometool.data.local.dao.UserDao =
-        appDatabase.userDao()
+    fun provideUserDao(appDatabase: AppDatabase): UserDao = appDatabase.userDao()
 
     @Singleton
     @Provides
-    fun provideChangesetDao(appDatabase: AppDatabase): com.antoninofaro.welcometool.data.local.dao.ChangesetDao =
+    fun provideChangesetDao(appDatabase: AppDatabase): ChangesetDao =
         appDatabase.changesetDao()
 
     @Singleton
     @Provides
-    fun provideAreaSyncStateDao(appDatabase: AppDatabase): com.antoninofaro.welcometool.data.local.dao.AreaSyncStateDao =
+    fun provideAreaSyncStateDao(appDatabase: AppDatabase): AreaSyncStateDao =
         appDatabase.areaSyncStateDao()
 }

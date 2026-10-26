@@ -49,7 +49,7 @@ object CacheModule {
         settingsRepository: SettingsRepository
     ): ImageLoader {
         val isAvatarCacheEnabled = settingsRepository.isAvatarCacheEnabledOnce()
-        
+
         return ImageLoader.Builder(context)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient }))

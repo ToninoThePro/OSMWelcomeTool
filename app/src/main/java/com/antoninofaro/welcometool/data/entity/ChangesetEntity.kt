@@ -29,6 +29,7 @@ data class ChangesetEntity(
     val modifyCount: Int = 0,
     val deleteCount: Int = 0,
     val isOsmchaChecked: Boolean = false,
+    val osmchaCheckUser: String? = null,
     val stopTracking: Boolean = false,
     val fetchSource: String = "unknown",
     val lastUpdated: Long = System.currentTimeMillis(),

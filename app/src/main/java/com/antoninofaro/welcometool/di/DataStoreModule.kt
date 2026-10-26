@@ -15,12 +15,17 @@ import javax.inject.Singleton
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class NotifiedDataStore
+
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class WelcomedDataStore
 
-private val Context.notifiedDataStore: DataStore<Preferences> by preferencesDataStore(name = "osm_notified_registry")
-private val Context.welcomedDataStore: DataStore<Preferences> by preferencesDataStore(name = "osm_welcomed_registry")
+private val Context.notifiedDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "osm_notified_registry"
+)
+private val Context.welcomedDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "osm_welcomed_registry"
+)
 
 @Module
 @InstallIn(SingletonComponent::class)

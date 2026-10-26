@@ -1,12 +1,9 @@
 package com.antoninofaro.welcometool.data.repository
 
-import com.antoninofaro.welcometool.data.network.OsmChaFeature
-import com.antoninofaro.welcometool.data.network.OsmChaProperties
 import com.antoninofaro.welcometool.data.network.OsmChaResponse
 import com.antoninofaro.welcometool.data.network.OsmChaService
 import com.antoninofaro.welcometool.data.network.OsmChaUserResponse
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Before
@@ -23,32 +20,36 @@ class OsmChaRepositoryTest {
     @Mock
     private lateinit var osmChaService: OsmChaService
 
-    @Mock
-    private lateinit var settingsRepository: SettingsRepository
-
     private lateinit var repository: OsmChaRepository
 
     @Before
     fun setup() {
         MockitoAnnotations.openMocks(this)
-        `when`(settingsRepository.settingsFlow).thenReturn(flowOf(AppSettings()))
-        repository = OsmChaRepository(osmChaService, settingsRepository)
+        repository = OsmChaRepository(osmChaService)
     }
 
     @Test
     fun `getUserOsmChaStats returns correct counts for Antonino_Faro`() = runTest {
         val username = "Antonino_Faro"
-        `when`(settingsRepository.getOsmchaTokenOnce()).thenReturn("mock_token")
 
-        val mockFeatures = listOf(
-            OsmChaFeature(OsmChaProperties(checkUser = "user1", isChecked = true, harmful = false)),
-            OsmChaFeature(OsmChaProperties(checkUser = "user2", isChecked = true, harmful = false)),
-            OsmChaFeature(OsmChaProperties(checkUser = "user3", isChecked = false, harmful = true)),
-            OsmChaFeature(OsmChaProperties(checkUser = "user4", isChecked = true, harmful = true)),
-            OsmChaFeature(OsmChaProperties(checkUser = null, isChecked = false, harmful = null)),
-        )
-        val response = OsmChaResponse(count = 5, features = mockFeatures)
-        `when`(osmChaService.getCheckedChangesets(username, 1, 100)).thenReturn(response)
+        val likesResponse = OsmChaResponse(count = 3, features = emptyList())
+        val dislikesResponse = OsmChaResponse(count = 2, features = emptyList())
+        `when`(
+            osmChaService.getCheckedChangesets(
+                username,
+                harmful = false,
+                page = 1,
+                pageSize = 1
+            )
+        ).thenReturn(likesResponse)
+        `when`(
+            osmChaService.getCheckedChangesets(
+                username,
+                harmful = true,
+                page = 1,
+                pageSize = 1
+            )
+        ).thenReturn(dislikesResponse)
 
         val result = repository.getUserOsmChaStats(username)
 
@@ -61,10 +62,16 @@ class OsmChaRepositoryTest {
     @Test
     fun `getUserOsmChaStats handles 401 error gracefully`() = runTest {
         val username = "Antonino_Faro"
-        `when`(settingsRepository.getOsmchaTokenOnce()).thenReturn("invalid_token")
 
         val errorResponse = Response.error<OsmChaResponse>(401, "".toResponseBody())
-        `when`(osmChaService.getCheckedChangesets(username, 1, 100)).thenThrow(
+        `when`(
+            osmChaService.getCheckedChangesets(
+                username,
+                harmful = false,
+                page = 1,
+                pageSize = 1
+            )
+        ).thenThrow(
             HttpException(
                 errorResponse
             )
@@ -78,13 +85,13 @@ class OsmChaRepositoryTest {
     @Test
     fun `getUserOsmChaStats handles generic exception gracefully`() = runTest {
         val username = "Antonino_Faro"
-        `when`(settingsRepository.getOsmchaTokenOnce()).thenReturn("mock_token")
 
         `when`(
             osmChaService.getCheckedChangesets(
                 username,
-                1,
-                100
+                harmful = false,
+                page = 1,
+                pageSize = 1
             )
         ).thenThrow(RuntimeException("Network error"))
 

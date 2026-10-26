@@ -9,6 +9,7 @@ interface OsmChaService {
     @GET("changesets/checked/")
     suspend fun getCheckedChangesets(
         @Query("users") username: String,
+        @Query("harmful") harmful: Boolean? = null,
         @Query("page") page: Int = 1,
         @Query("page_size") pageSize: Int = 100
     ): OsmChaResponse
@@ -18,18 +19,26 @@ interface OsmChaService {
 
     @GET("changesets/{id}/")
     suspend fun getChangesetDetail(
-        @retrofit2.http.Path("id") id: Long
+        @retrofit2.http.Path("id") id: Long,
+        @retrofit2.http.Header("Cache-Control") cacheControl: String? = null
     ): OsmChaChangesetDetailResponse
 }
 
 @Serializable
 data class OsmChaChangesetDetailResponse(
     val id: Long,
+    val properties: OsmChaDetailProperties = OsmChaDetailProperties()
+)
+
+@Serializable
+data class OsmChaDetailProperties(
     val reasons: List<OsmChaReason> = emptyList(),
-    val check_user: String? = null,
+    @SerialName("check_user")
+    val checkUser: String? = null,
     val checked: Boolean = false,
     val harmful: Boolean? = null,
-    val is_suspect: Boolean = false,
+    @SerialName("is_suspect")
+    val isSuspect: Boolean = false,
     val create: Int = 0,
     val modify: Int = 0,
     val delete: Int = 0,

@@ -4,7 +4,6 @@ import com.antoninofaro.welcometool.data.model.Result
 import com.antoninofaro.welcometool.data.model.log
 import com.antoninofaro.welcometool.data.model.safeApiCall
 import com.antoninofaro.welcometool.data.network.OsmChaService
-import kotlinx.coroutines.flow.first
 import retrofit2.HttpException
 import timber.log.Timber
 import java.io.IOException
@@ -19,28 +18,16 @@ sealed class VerifyTokenResult {
 
 @Singleton
 class OsmChaRepository @Inject constructor(
-    private val osmChaService: OsmChaService,
-    private val settingsRepository: SettingsRepository
+    private val osmChaService: OsmChaService
 ) {
 
     suspend fun getUserOsmChaStats(username: String): Result<Pair<Int, Int>> {
         val result = safeApiCall {
-            val limit = settingsRepository.settingsFlow.first().osmchaChangesetsLimit
-            val pageSize = minOf(limit.coerceIn(1, 500), 200)
-            var page = 1
-            var likes = 0
-            var dislikes = 0
-
-            while (true) {
-                val response = osmChaService.getCheckedChangesets(username, page, pageSize)
-                for (f in response.features) {
-                    if (f.properties.harmful == true) dislikes++ else likes++
-                }
-                if (response.features.size < pageSize) break
-                if (likes + dislikes >= limit) break
-                page++
-            }
-            Pair(likes, dislikes)
+            val likesResponse =
+                osmChaService.getCheckedChangesets(username, harmful = false, pageSize = 1)
+            val dislikesResponse =
+                osmChaService.getCheckedChangesets(username, harmful = true, pageSize = 1)
+            Pair(likesResponse.count, dislikesResponse.count)
         }
         return result.log(
             errorMsg = "OSMCha request failed for $username",
@@ -65,9 +52,13 @@ class OsmChaRepository @Inject constructor(
         }
     }
 
-    suspend fun getChangesetDetail(changesetId: Long): Result<com.antoninofaro.welcometool.data.network.OsmChaChangesetDetailResponse> {
+    suspend fun getChangesetDetail(
+        changesetId: Long,
+        forceRefresh: Boolean = false
+    ): Result<com.antoninofaro.welcometool.data.network.OsmChaChangesetDetailResponse> {
         return safeApiCall {
-            osmChaService.getChangesetDetail(changesetId)
+            val cacheControl = if (forceRefresh) "no-cache" else null
+            osmChaService.getChangesetDetail(changesetId, cacheControl)
         }.also { result ->
             if (result.isError) {
                 val ex = result.exceptionOrNull()

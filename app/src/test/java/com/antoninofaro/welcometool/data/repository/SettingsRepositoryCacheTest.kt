@@ -27,13 +27,21 @@ class SettingsRepositoryCacheTest {
             on { contains(CACHE_ENABLED_AVATAR) } doReturn false
         }
 
-        // This is a minimal unit test to document legacy migration functionality as requested by SettingsRepository
+        // Minimal unit test to document legacy migration functionality
         if (mutablePrefs.contains(CACHE_ENABLED)) {
             val legacy = mutablePrefs[CACHE_ENABLED] ?: true
-            if (!mutablePrefs.contains(CACHE_ENABLED_OSM_API)) mutablePrefs[CACHE_ENABLED_OSM_API] = legacy
-            if (!mutablePrefs.contains(CACHE_ENABLED_OSMCHA)) mutablePrefs[CACHE_ENABLED_OSMCHA] = legacy
-            if (!mutablePrefs.contains(CACHE_ENABLED_NOMINATIM)) mutablePrefs[CACHE_ENABLED_NOMINATIM] = legacy
-            if (!mutablePrefs.contains(CACHE_ENABLED_AVATAR)) mutablePrefs[CACHE_ENABLED_AVATAR] = legacy
+            if (!mutablePrefs.contains(CACHE_ENABLED_OSM_API)) {
+                mutablePrefs[CACHE_ENABLED_OSM_API] = legacy
+            }
+            if (!mutablePrefs.contains(CACHE_ENABLED_OSMCHA)) {
+                mutablePrefs[CACHE_ENABLED_OSMCHA] = legacy
+            }
+            if (!mutablePrefs.contains(CACHE_ENABLED_NOMINATIM)) {
+                mutablePrefs[CACHE_ENABLED_NOMINATIM] = legacy
+            }
+            if (!mutablePrefs.contains(CACHE_ENABLED_AVATAR)) {
+                mutablePrefs[CACHE_ENABLED_AVATAR] = legacy
+            }
         }
     }
 }

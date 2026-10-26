@@ -1,5 +1,6 @@
 package com.antoninofaro.welcometool.data.model
 
+import com.antoninofaro.welcometool.data.network.interceptor.RateLimitException
 import timber.log.Timber
 
 /**
@@ -31,7 +32,6 @@ sealed class Result<out T> {
         else -> null
     }
 }
-
 /**
  * Extension function per eseguire un blocco in sicurezza e wrappare il risultato.
  * Include logica di retry limitata in caso di RateLimitException per fare da safety net,
@@ -48,9 +48,14 @@ suspend inline fun <T> safeApiCall(crossinline apiCall: suspend () -> T): Result
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (e is com.antoninofaro.welcometool.di.RateLimitException && currentAttempt < maxAttempts) {
+            if (e is RateLimitException && currentAttempt < maxAttempts) {
                 currentAttempt++
-                Timber.w("RateLimitException in safeApiCall, retry %d/%d after %ds", currentAttempt, maxAttempts, e.retryAfterSeconds)
+                Timber.w(
+                    "RateLimitException in safeApiCall, retry %d/%d after %ds",
+                    currentAttempt,
+                    maxAttempts,
+                    e.retryAfterSeconds
+                )
                 kotlinx.coroutines.delay(e.retryAfterSeconds * 1000L)
             } else {
                 return Result.Error(e)

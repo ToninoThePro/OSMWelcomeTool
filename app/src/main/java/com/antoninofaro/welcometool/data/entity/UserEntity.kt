@@ -22,6 +22,7 @@ data class UserEntity(
     val osmchaLikes: Int,
     val osmchaDislikes: Int,
     val osmchaLastChecked: Long = 0L,
+    val blocksReceived: Int = 0,
     val isWelcomed: Boolean = false,
     val lastUpdated: Long = System.currentTimeMillis(),
     val imgUrl: String? = null,

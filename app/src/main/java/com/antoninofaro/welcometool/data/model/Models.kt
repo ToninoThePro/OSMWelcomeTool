@@ -29,8 +29,14 @@ data class OsmUser(
     val roles: List<String>? = null,
     val changesets: CountWrapper? = null,
     val traces: CountWrapper? = null,
+    val blocks: BlocksWrapper? = null,
     val etag: String? = null,
     val lastModified: String? = null
+)
+
+@Serializable
+data class BlocksWrapper(
+    val received: CountWrapper? = null
 )
 
 @Serializable

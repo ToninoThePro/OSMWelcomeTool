@@ -1,110 +1,107 @@
 # AGENTS.md
 
-## Project at a glance
-- Single-module Android app in `:app` (Kotlin, Compose, Hilt, Room, DataStore, WorkManager, Retrofit/OkHttp, Coil).
-- Goal: monitor OpenStreetMap changesets, identify newcomers, track welcomed users. No geographic focus (configurable bbox via Nominatim search).
-- Internal docs: `CODEREF.md` (code reference) and `data/ROADMAP.md` (known gaps and planned work).
+## Project Overview
 
-## Core philosophy: API good citizenship
-The app must be as light as possible on external servers (OSM API, Nominatim, OSMCha). Priority order:
-
-1. **Zero avoidable load**: never fetch what can be cached or skipped.
-2. **Gentle backoff**: prefer stale data over risking a 429. No burst requests.
-3. **Transparency**: show users when data is stale and when it was last updated.
-
-HTTP 429 handling and rate limiting are implemented via `RateLimitInterceptor`.
-Every new API call pattern must be reviewed for server impact: prefer cache over fetch.
-
-## Scan strategy
-
-**Initial scan** (app start or bbox change)
-- Up to 8 windows of 100 changesets each (800 total), walking backward in time via cursor pagination.
-- Early exit when a window returns empty (no more changesets in the time range).
-
-**Periodic scan** (WorkManager worker, default 30 min, minimum 15 min)
-- 1 window of 100 changesets for the monitored bbox.
-- Last-known changeset from the previous scan found in the batch: done, no further requests.
-- Not found: deep scan, paginating up to 4 windows in total (1 already done + 3 more, 4x100 max). Still not found after 4 windows: stop.
-
-**Parallelism**
-- Changeset scanning is sequential per window (no parallel pagination).
-- User detail fetching (`refreshUser`) is sequential per user.
-- The only concurrency is `OsmSyncWorker.checkNewMappers()`, which uses `Semaphore(6)` to run at most 6 user detail fetches at once.
-- No parallel requests to different API services for the same user flow.
-
-## Offline mode
-- The app works with cached Room data when offline.
-- A visual warning (banner/card) tells the user data may be stale, with the `lastUpdated` timestamp.
-- No automatic refresh when connectivity resumes: the user triggers it or waits for the next scheduled worker.
-
-## Notifications
-- Default OFF. The user must opt in.
-- Two types: new changesets in the area, new mappers detected.
-- No sound/vibration by default (respects system notification channel settings).
-
-## Data retention
-- No automatic pruning. All fetched users stay in Room indefinitely. The changesets table also grows for now (pruning is deferred).
-- Users that have appeared in the list must never be deleted, including by any "clear cache" action.
-- `WelcomedUserStorage` and `NotifiedUserStorage` persist welcomed/notified status forever to prevent duplicates.
-- Cache controls: turning a category off only stops saving, it never deletes what is already stored. Deletion is always explicit, and the confirmation shows how much space will be freed.
-
-## Architecture and data flow
-- `MainActivity.kt` owns Compose navigation and schedules background sync.
-- `MainViewModel.kt` coordinates data fetching, analysis (`UserAnalyzer`) and Room persistence.
-- `SettingsViewModel.kt` handles preference updates.
-- OSM API access via Retrofit (`OsmApiService`); OSMCha access via an auth interceptor.
-- Persistent state: settings DataStore, Room `osm_welcome_database`, and the welcomed/notified registries.
-- When changing code, trace the change across UI <-> ViewModel <-> Repository <-> Network.
-
-## Security
-- Public OSM data is stored without encryption.
-- The OSMCha token lives in `SecureTokenStorage` (EncryptedSharedPreferences, AES256-GCM/SIV).
-- Timber redacts auth headers and is planted only in debug builds.
-- Never commit tokens or API keys.
-
-## Conventions to preserve
-- **Business logic**: `UserAnalyzer.kt` thresholds are newcomer < 60 days, power user > 1000 edits, returning > 365 days and < 300 edits. Do not change them unless asked.
-- **Result handling**: use `Result<T>` and `safeApiCall()` consistently.
-- **Reusable UI**: `ProfileAvatar` (AsyncImage with fallback), `StatusCard` (Expressive style), `ExternalLinkButton` (standardized links).
-- **Naming**: `data/entity/Userentity.kt` has a typo in the file name (the class is `UserEntity`). Do not rename it as a side effect of another task.
-
-## UI and design
-- Design system "Cartographic Material" (Stitch-inspired): grass green primary tones, expressive spacing.
-- All colors reference `MaterialTheme.colorScheme`. No hardcoded hex values.
-- 8dp baseline grid, 16-24dp margins, 24dp corner radius on main containers.
-- Fading Edge effect on scrollable areas (`UserListScreen`, `SettingsScreen`) to soften transitions.
-
-## Code and scope rules (every agent, Jules included)
-- Write the minimum code needed. Use the Kotlin/Android standard library and the dependencies already present first; do not add new dependencies unless asked.
-- Do not add functions, abstractions or options that were not requested.
-- Tests that were requested are always included.
-- Stay within the task's scope: no refactors or reformatting of unrelated code.
-
-## Verification
-- Logic: `./gradlew testDebugUnitTest`. The project must still build: `./gradlew assembleDebug`.
-- UI: Compose Previews.
+- **OSMWelcomeTool** is a single-module Android application in `:app` built with Kotlin,
+  Jetpack Compose, Hilt, Room, DataStore, WorkManager, Retrofit/OkHttp, MapLibre, and Coil 3.
+- **Primary Goal**: Monitor OpenStreetMap (OSM) changesets within configured bounding boxes,
+  identify newcomers / returning / power users, track welcomed users, and check OsmCha flags.
+- **Documentation**:
+  - `CODEREF.md`: Detailed code reference and package map.
+  - `data/ROADMAP.md`: Known gaps and planned work.
 
 ---
 
-# Regole per delegare a Jules
+## Architecture & Package Structure
 
-Valgono ogni volta che chiedo di far fare dei compiti a Jules, anche in modo informale (per esempio "fai 10 sessioni"), con o senza i comandi `/jules-*`.
+The codebase is organized into clean, domain-driven packages:
 
-## Prima di creare le sessioni
-- Controlla `git status`: Jules parte da GitHub e non vede commit o modifiche locali non pushati. Se un compito ne dipende, dimmelo e fermati.
-- Se due compiti toccano gli stessi file o uno dipende dall'altro, dimmelo prima di lanciarli.
-- Scrivi per ogni sessione un prompt autosufficiente: obiettivo, file coinvolti, vincoli, cosa NON toccare, come verificare. Includi sempre questo vincolo: "scrivi il minimo codice necessario, usa prima libreria standard e dipendenze già presenti, non aggiungere funzioni o astrazioni non richieste; i test richiesti vanno comunque inclusi".
-- Non mandare a Jules richieste che ampliano lo scope del compito.
+```
+com.antoninofaro.welcometool/
+├── MainActivity.kt                      # Compose Navigation Host & Entry Activity
+├── WelcomeToolApplication.kt           # Application class (@HiltAndroidApp, WorkManager & Coil config)
+├── data/
+│   ├── cache/                           # Disk/Memory cache controls (CacheRegistry, CacheCategory, CacheSizeCalculator)
+│   ├── entity/                          # Room Entities (UserEntity, ChangesetEntity, UserAreaActivityEntity, AreaSyncStateEntity)
+│   ├── local/                           # Room Database (AppDatabase), DAOs (UserDao, ChangesetDao, AreaSyncStateDao), Local Models
+│   ├── model/                           # DTOs, UI Data Models, Result wrappers
+│   ├── network/                         # Retrofit API Services (OsmApiService, OsmChaService, NominatimApiService)
+│   │   └── interceptor/                 # Network Interceptors (RateLimitInterceptor, CacheControlInterceptors)
+│   └── repository/                      # Repositories (OsmRepository, OsmChaRepository, NominatimRepository, SettingsRepository, Storages)
+├── di/                                  # Hilt Modules (DatabaseModule, DataStoreModule, NetworkModule, CacheModule)
+├── domain/                              # Business Logic (UserAnalyzer, ChangesetSyncManager, OsmChangeParser)
+├── ui/
+│   ├── components/                      # Shared Composable components (ProfileAvatar, ChangesetCard, BBoxMiniMap, Scrollbars)
+│   ├── navigation/                      # AppNavigation Compose Navigation Graph & Routes
+│   ├── screens/                         # Feature Screens (subpackaged):
+│   │   ├── changesets/                  # Changeset List & Detail screens, ViewModels, and Sections
+│   │   ├── licenses/                    # Licenses & About screen
+│   │   ├── onboarding/                  # App Onboarding flow
+│   │   ├── settings/                    # SettingsScreen, SettingsViewModel, and Section composables
+│   │   ├── userdetail/                  # UserDetailScreen and Header/Card/Section composables
+│   │   └── userlist/                    # UserListScreen, MainViewModel, UserListItem, and Sections
+│   └── theme/                           # Cartographic Material Theme (Color, Type, Theme)
+├── utils/                               # Helper utilities (BBoxUtils, NotificationHelper, WorkerUtils, TimeUtils, Mappers)
+└── worker/                              # WorkManager Workers (OsmSyncWorker)
+```
 
-## Gestione delle sessioni
-- Con più compiti, crea tutte le sessioni di seguito con `jules_create`, senza aspettare tra una e l'altra, fino al limite del piano (controllalo con `jules_limits`). I compiti in eccesso restano in coda e li lanci man mano che si libera uno slot.
-- Non aspettare mai una sola sessione. Dopo aver creato le sessioni usa `jules_wait`: controlla tutte le sessioni aperte e torna appena una ha bisogno di te. Gestisci subito quella (piano: approva con `jules_approve` o correggi con `jules_send`; domanda: rispondi o chiedimelo; completata: `jules_changes` e valutazione), poi richiama `jules_wait`. Se scade senza novità, richiamalo: è normale.
-- Dopo un riavvio di OpenCode usa prima `jules_status` per riprendere a seguire le sessioni ancora attive, senza crearne di doppie.
-- Valuta un risultato alla volta, con riassunti brevi invece di diff interi. Massimo 3 giri correttivi per sessione.
-- Non inventare esiti; se un tool fallisce, dimmelo.
+---
 
-## Applicazione
-- Non fare mai push e non chiedere PR a Jules: le modifiche restano in locale. Il push lo faccio io.
-- Con più sessioni, usa `jules_status` per vedere le sovrapposizioni tra le patch prima di applicare.
-- Applica in locale solo dopo il mio ok, una sessione alla volta, con `jules_apply`. Se una patch non si applica pulita, fermati e dimmelo prima di usare `threeWay`.
-- Alla fine ricordami che test e push li faccio io.
+## Core Philosophy: API Citizenship
+
+The app must minimize network requests to external servers (OSM API, Nominatim, OSMCha).
+
+1. **Zero Avoidable Load**: Never fetch what can be served from cache or local Room DB.
+2. **Gentle Rate-Limiting**: `RateLimitInterceptor` inspects `Retry-After` (HTTP 429) and throws `RateLimitException` with exponential backoff.
+3. **Data Freshness Transparency**: UI displays warnings and timestamps (`lastUpdated`) when data is served offline or stale.
+4. **Nominatim Policy**: area searches are serialized to at most 1 request/second (`NominatimRepository`).
+
+---
+
+## Scan & Sync Strategy
+
+### Phase A: Recent Changeset Sync (`ChangesetSyncManager.executePhaseA`)
+- Fetches new changesets for a bounding box using backward cursor pagination.
+- Anti-loop safeguard stops if no new changeset IDs are found.
+- Early exit triggers when encountering changesets already synced (`id <= forwardCursorId`).
+- Skipped when the last sync of the same area completed less than `MIN_SYNC_INTERVAL_MS`
+  (10 minutes) ago; explicit user refreshes pass `force = true`.
+
+### Phase B: Active Changeset Tracking (`ChangesetSyncManager.executePhaseB`)
+- Monitors open changesets in Room: polled every 30 minutes under 2 hours old, then every
+  4 hours; tracking stops at 24 hours (OSM auto-closes idle changesets).
+- Updates closed status, total changes, comment counts, and stops tracking once closed or expired.
+
+### Background Sync (`OsmSyncWorker`)
+- Scheduled via WorkManager (default interval: 30 minutes, minimum 15 minutes).
+- Fetches user profile details in batches (`users.json?users=`, 50 ids per call) and persists them
+  in Room so the UI reuses them.
+- Debug builds log a per-host request counter (`NetworkStats`) at the end of every run.
+
+---
+
+## Business Logic & Analysis Thresholds (`UserAnalyzer.kt`)
+
+Do not alter business classification thresholds unless explicitly requested:
+- **Newcomer**: Account age < 60 days.
+- **Power User**: Total edits > 1000.
+- **Returning User**: Not a newcomer or power user, with a recent > 365-day gap between edits or total edits < 300.
+- **Regular User**: Active users not matching newcomer, returning, or power user criteria.
+
+---
+
+## Code Quality Standards & Conventions
+
+- **Line Length Limit**: 100 characters per line (enforced via `.editorconfig` / Spotless / ktlint).
+- **File Length Target**: Target file length is under 400 lines. Split large screens into subcomponent files (`...Sections.kt`).
+- **Dependencies**: Use standard Kotlin/Android libraries first. Do not add unrequested third-party libraries.
+- **Known Large File Exceptions**:
+  - `MainViewModel.kt` (~880 lines): Coordinates user list pagination, Room sync, and filtering. Refactoring deferred due to complexity.
+  - `ChangesetsViewModel.kt` (~558 lines): Coordinates changeset list, diff parsing, and OSMCha sync. Refactoring deferred due to complexity.
+
+---
+
+## Verification & Build Commands
+
+- **Build Application**: `./gradlew assembleDebug`
+- **Run Unit Tests**: `./gradlew testDebugUnitTest`

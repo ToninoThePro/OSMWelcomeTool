@@ -42,7 +42,8 @@ class SecureTokenStorage @Inject constructor(
         } catch (e: Exception) {
             Timber.e(
                 e,
-                "EncryptedSharedPreferences critical failure! Falling back to volatile in-memory store. Tokens will not persist across app restarts."
+                "EncryptedSharedPreferences critical failure! Falling back to volatile " +
+                    "in-memory store. Tokens will not persist across app restarts."
             )
             isUsingFallback = true
             inMemoryPrefs
@@ -87,8 +88,12 @@ private val inMemoryPrefs = object : SharedPreferences {
     override fun getLong(k: String?, def: Long) = def
     override fun getFloat(k: String?, def: Float) = def
     override fun getStringSet(k: String?, def: MutableSet<String>?) = def
-    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) {}
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+    override fun registerOnSharedPreferenceChangeListener(
+        l: SharedPreferences.OnSharedPreferenceChangeListener?
+    ) {}
+    override fun unregisterOnSharedPreferenceChangeListener(
+        l: SharedPreferences.OnSharedPreferenceChangeListener?
+    ) {}
 
     private inner class Editor : SharedPreferences.Editor {
         private val temp = HashMap<String, String?>()
