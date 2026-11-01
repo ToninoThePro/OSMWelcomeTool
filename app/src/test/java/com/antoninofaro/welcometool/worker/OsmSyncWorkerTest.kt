@@ -33,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], application = android.app.Application::class)
 class OsmSyncWorkerTest {
 
     @Mock
@@ -156,7 +157,7 @@ class OsmSyncWorkerTest {
         doWorkSync()
 
         verify(notificationHelper).createNotificationChannel()
-        verify(notificationHelper).sendNewChangesetsNotification(any(), eq(true), eq(0), eq(false))
+        verify(notificationHelper).sendNewChangesetsNotification(any(), eq(true), eq(0))
     }
 
     @Test
@@ -176,7 +177,7 @@ class OsmSyncWorkerTest {
         verify(
             notificationHelper,
             never()
-        ).sendNewChangesetsNotification(any(), any(), any(), any())
+        ).sendNewChangesetsNotification(any(), any(), any())
     }
 
     @Test
@@ -231,7 +232,7 @@ class OsmSyncWorkerTest {
         doWorkSync()
 
         verify(notificationHelper, never())
-            .sendNewChangesetsNotification(any(), any(), any(), any())
+            .sendNewChangesetsNotification(any(), any(), any())
     }
 
     @Test
@@ -253,8 +254,31 @@ class OsmSyncWorkerTest {
 
         doWorkSync()
 
-        verify(notificationHelper).sendFirstSightingNotification(any(), eq(0), eq(false))
-        verify(notificationHelper, never()).sendNewMapperNotification(any(), any(), any())
+        verify(notificationHelper).sendFirstSightingNotification(any(), eq(0))
+        verify(notificationHelper, never()).sendNewMapperNotification(any(), any())
+    }
+
+    @Test
+    fun `novice user wins over first sighting for the same user`() = runTest {
+        settingsFlow.value = AppSettings(
+            lastKnownChangesetId = 50L,
+            showNotifications = true,
+            notifyOnNewUserAreaActivity = true,
+            notifyOnFirstUserSighting = true
+        )
+        val batch = listOf(cs(200, "2026-06-20T00:00:00Z", uid = 7L))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.Success(batch))
+        whenever(notifiedUserStorage.getAllNotifiedIds()).thenReturn(emptySet())
+        whenever(welcomedUserStorage.getAllWelcomedIds()).thenReturn(emptySet())
+        whenever(userDao.getUsersByIdsChunked(any())).thenReturn(emptyList())
+        whenever(osmRepository.fetchUsersDetails(any()))
+            .thenReturn(Result.Success(listOf(newcomer(7L))))
+
+        doWorkSync()
+
+        verify(notificationHelper).sendNewMapperNotification(any(), any())
+        verify(notificationHelper, never()).sendFirstSightingNotification(any(), any())
     }
 
     @Test
@@ -276,7 +300,7 @@ class OsmSyncWorkerTest {
 
         doWorkSync()
 
-        verify(notificationHelper, never()).sendNewMapperNotification(any(), any(), any())
+        verify(notificationHelper, never()).sendNewMapperNotification(any(), any())
     }
 
     private fun userEntity(id: Long, isNewcomer: Boolean) = UserEntity(

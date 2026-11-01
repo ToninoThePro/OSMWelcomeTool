@@ -20,6 +20,7 @@ import com.antoninofaro.welcometool.data.repository.OsmChaRepository
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
 import com.antoninofaro.welcometool.data.repository.VerifyTokenResult
 import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
+import com.antoninofaro.welcometool.utils.DebugNotificationSamples
 import com.antoninofaro.welcometool.utils.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -257,10 +258,6 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.updateNotifyOnNoviceChangesetsOnly(enabled)
     }
 
-    fun updateQuietHoursEnabled(enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.updateQuietHoursEnabled(enabled)
-    }
-
     fun updateFilterEditorQuery(query: String) {
         // Debounced: the text field called this on every keystroke, and each call wrote DataStore,
         // which re-emitted AppSettings and recomposed the whole screen.
@@ -299,6 +296,41 @@ class SettingsViewModel @Inject constructor(
         if (BuildConfig.DEBUG) {
             notificationHelper.sendTestNotification()
         }
+    }
+
+    // Debug-only previews: one per notification type, to check channel and icon by eye.
+    fun previewSingleChangeset() {
+        if (!BuildConfig.DEBUG) return
+        notificationHelper.sendNewChangesetsNotification(
+            newChangesets = DebugNotificationSamples.changesets().take(1),
+            individual = true,
+            autoDismissHours = settings.value.notificationAutoDismissHours
+        )
+    }
+
+    fun previewGroupedChangesets() {
+        if (!BuildConfig.DEBUG) return
+        notificationHelper.sendNewChangesetsNotification(
+            newChangesets = DebugNotificationSamples.changesets(),
+            individual = true,
+            autoDismissHours = settings.value.notificationAutoDismissHours
+        )
+    }
+
+    fun previewNewcomer() {
+        if (!BuildConfig.DEBUG) return
+        notificationHelper.sendNewMapperNotification(
+            newcomers = DebugNotificationSamples.users(settings.value.defaultAreaName),
+            autoDismissHours = settings.value.notificationAutoDismissHours
+        )
+    }
+
+    fun previewFirstSighting() {
+        if (!BuildConfig.DEBUG) return
+        notificationHelper.sendFirstSightingNotification(
+            users = DebugNotificationSamples.users(settings.value.defaultAreaName),
+            autoDismissHours = settings.value.notificationAutoDismissHours
+        )
     }
 
     fun updateOsmchaToken(token: String) {

@@ -166,8 +166,7 @@ class OsmSyncWorker @AssistedInject constructor(
                     notificationHelper.sendNewChangesetsNotification(
                         newChangesets = notifiableChangesets,
                         individual = settings.individualChangesetNotifications,
-                        autoDismissHours = settings.notificationAutoDismissHours,
-                        quietHours = settings.quietHoursEnabled
+                        autoDismissHours = settings.notificationAutoDismissHours
                     )
                 }
             }
@@ -235,6 +234,7 @@ class OsmSyncWorker @AssistedInject constructor(
                 settings.lastKnownChangesetId != 0L &&
                 !cachedById.containsKey(uid)
 
+            // A novice wins over a first sighting: one notification per user.
             when {
                 analysis.isNewcomer && settings.notifyOnNewUserAreaActivity -> {
                     Timber.d("New mapper detected: ${user.displayName}")
@@ -276,16 +276,14 @@ class OsmSyncWorker @AssistedInject constructor(
             if (newcomers.isNotEmpty()) {
                 notificationHelper.sendNewMapperNotification(
                     newcomers = newcomers,
-                    autoDismissHours = settings.notificationAutoDismissHours,
-                    quietHours = settings.quietHoursEnabled
+                    autoDismissHours = settings.notificationAutoDismissHours
                 )
             }
 
             if (firstSightings.isNotEmpty()) {
                 notificationHelper.sendFirstSightingNotification(
                     users = firstSightings,
-                    autoDismissHours = settings.notificationAutoDismissHours,
-                    quietHours = settings.quietHoursEnabled
+                    autoDismissHours = settings.notificationAutoDismissHours
                 )
             }
         }

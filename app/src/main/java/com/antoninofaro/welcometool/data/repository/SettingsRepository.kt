@@ -36,9 +36,7 @@ data class AppSettings(
     val notifyOnFirstUserSighting: Boolean = false,
     val notifyOnNewUserAreaActivity: Boolean = true,
     val notifyOnNoviceChangesetsOnly: Boolean = false,
-    val quietHoursEnabled: Boolean = false,
     val filterEditorQuery: String = "",
-    val minChangesetsFilter: Int = 0,
     val cacheEnabledOsmApi: Boolean = true,
     val cacheEnabledOsmCha: Boolean = true,
     val cacheEnabledNominatim: Boolean = true,
@@ -115,9 +113,7 @@ class SettingsRepository @Inject constructor(
             booleanPreferencesKey("notify_on_new_user_area_activity")
         private val NOTIFY_ON_NOVICE_CHANGESETS_ONLY =
             booleanPreferencesKey("notify_on_novice_changesets_only")
-        private val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         private val FILTER_EDITOR_QUERY = stringPreferencesKey("filter_editor_query")
-        private val MIN_CHANGESETS_FILTER = intPreferencesKey("min_changesets_filter")
         private val CACHE_ENABLED = booleanPreferencesKey("cache_enabled") // legacy
         private val CACHE_ENABLED_OSM_API = booleanPreferencesKey("cache_enabled_osm_api")
         private val CACHE_ENABLED_OSMCHA = booleanPreferencesKey("cache_enabled_osmcha")
@@ -179,9 +175,7 @@ class SettingsRepository @Inject constructor(
             notifyOnFirstUserSighting = preferences[NOTIFY_ON_FIRST_USER_SIGHTING] ?: false,
             notifyOnNewUserAreaActivity = preferences[NOTIFY_ON_NEW_USER_AREA_ACTIVITY] ?: true,
             notifyOnNoviceChangesetsOnly = preferences[NOTIFY_ON_NOVICE_CHANGESETS_ONLY] ?: false,
-            quietHoursEnabled = preferences[QUIET_HOURS_ENABLED] ?: false,
             filterEditorQuery = preferences[FILTER_EDITOR_QUERY] ?: "",
-            minChangesetsFilter = preferences[MIN_CHANGESETS_FILTER] ?: 0,
             cacheEnabledOsmApi = cacheOsmApi,
             cacheEnabledOsmCha = cacheOsmCha,
             cacheEnabledNominatim = cacheNominatim,
@@ -290,11 +284,7 @@ class SettingsRepository @Inject constructor(
 
     suspend fun updateNotifyOnNoviceChangesetsOnly(enabled: Boolean) = updatePreference(NOTIFY_ON_NOVICE_CHANGESETS_ONLY, enabled)
 
-    suspend fun updateQuietHoursEnabled(enabled: Boolean) = updatePreference(QUIET_HOURS_ENABLED, enabled)
-
     suspend fun updateFilterEditorQuery(query: String) = updatePreference(FILTER_EDITOR_QUERY, query)
-
-    suspend fun updateMinChangesetsFilter(min: Int) = updatePreference(MIN_CHANGESETS_FILTER, min)
 
     suspend fun updateCacheCategoryEnabled(categoryId: String, enabled: Boolean) {
         dataStore.edit { preferences ->

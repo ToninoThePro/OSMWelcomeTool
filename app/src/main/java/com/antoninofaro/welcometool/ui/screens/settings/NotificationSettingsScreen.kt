@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,9 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
@@ -387,16 +386,6 @@ fun NotificationSettingsScreen(viewModel: SettingsViewModel, onNavigateUp: () ->
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
 
-                    SettingsToggleItem(
-                        icon = Icons.Default.Nightlight,
-                        title = stringResource(R.string.quiet_hours_title),
-                        description = stringResource(R.string.quiet_hours_desc),
-                        checked = settings.quietHoursEnabled,
-                        onCheckedChange = viewModel::updateQuietHoursEnabled
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
                     Text(
                         text = stringResource(R.string.notification_auto_dismiss_title).uppercase(),
                         style = MaterialTheme.typography.labelLarge,
@@ -432,53 +421,85 @@ fun NotificationSettingsScreen(viewModel: SettingsViewModel, onNavigateUp: () ->
             }
 
             if (BuildConfig.DEBUG) {
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "STRUMENTI DI DEBUG",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.tertiary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                color = MaterialTheme.colorScheme.tertiary,
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    "DEBUG",
-                                    color = MaterialTheme.colorScheme.onTertiary,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        FilledTonalButton(
-                            onClick = { viewModel.sendTestNotification() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.send_test_notif))
-                        }
-                    }
-                }
+                DebugNotificationTools(viewModel)
             }
         }
+    }
+}
+
+@Composable
+private fun DebugNotificationTools(viewModel: SettingsViewModel) {
+    Spacer(modifier = Modifier.height(32.dp))
+
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "STRUMENTI DI DEBUG",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiary,
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(
+                        "DEBUG",
+                        color = MaterialTheme.colorScheme.onTertiary,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = stringResource(R.string.debug_notif_preview_title).uppercase(),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DebugPreviewButton(
+                    R.string.debug_notif_changesets_single,
+                    viewModel::previewSingleChangeset
+                )
+                DebugPreviewButton(
+                    R.string.debug_notif_changesets_group,
+                    viewModel::previewGroupedChangesets
+                )
+                DebugPreviewButton(R.string.debug_notif_newcomer, viewModel::previewNewcomer)
+                DebugPreviewButton(
+                    R.string.debug_notif_first_sighting,
+                    viewModel::previewFirstSighting
+                )
+                DebugPreviewButton(R.string.send_test_notif, viewModel::sendTestNotification)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebugPreviewButton(@StringRes labelRes: Int, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Text(stringResource(labelRes))
     }
 }
