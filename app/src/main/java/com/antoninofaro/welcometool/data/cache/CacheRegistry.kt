@@ -8,12 +8,12 @@ import com.antoninofaro.welcometool.di.NominatimCache
 import com.antoninofaro.welcometool.di.OsmCache
 import com.antoninofaro.welcometool.di.OsmChaCache
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import okhttp3.Cache
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import okhttp3.Cache
 
 @Singleton
 class CacheRegistry @Inject constructor(

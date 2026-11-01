@@ -11,10 +11,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import okhttp3.Cache
-import okhttp3.OkHttpClient
 import java.io.File
 import javax.inject.Singleton
+import okhttp3.Cache
+import okhttp3.OkHttpClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -23,23 +23,26 @@ object CacheModule {
     @Provides
     @Singleton
     @OsmCache
-    fun provideOsmCache(@ApplicationContext context: Context): Cache {
-        return Cache(File(context.cacheDir, "osm_api_cache"), 20L * 1024 * 1024)
-    }
+    fun provideOsmCache(@ApplicationContext context: Context): Cache = Cache(
+        File(context.cacheDir, "osm_api_cache"),
+        20L * 1024 * 1024
+    )
 
     @Provides
     @Singleton
     @OsmChaCache
-    fun provideOsmChaCache(@ApplicationContext context: Context): Cache {
-        return Cache(File(context.cacheDir, "osmcha_cache"), 15L * 1024 * 1024)
-    }
+    fun provideOsmChaCache(@ApplicationContext context: Context): Cache = Cache(
+        File(context.cacheDir, "osmcha_cache"),
+        15L * 1024 * 1024
+    )
 
     @Provides
     @Singleton
     @NominatimCache
-    fun provideNominatimCache(@ApplicationContext context: Context): Cache {
-        return Cache(File(context.cacheDir, "nominatim_cache"), 15L * 1024 * 1024)
-    }
+    fun provideNominatimCache(@ApplicationContext context: Context): Cache = Cache(
+        File(context.cacheDir, "nominatim_cache"),
+        15L * 1024 * 1024
+    )
 
     @Provides
     @Singleton

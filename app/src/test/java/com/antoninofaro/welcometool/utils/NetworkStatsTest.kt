@@ -12,8 +12,10 @@ class NetworkStatsTest {
         NetworkStats.record("osmcha.org")
 
         assertThat(NetworkStats.requests.value).containsExactly(
-            "api.openstreetmap.org", 2,
-            "osmcha.org", 1
+            "api.openstreetmap.org",
+            2,
+            "osmcha.org",
+            1
         )
     }
 }

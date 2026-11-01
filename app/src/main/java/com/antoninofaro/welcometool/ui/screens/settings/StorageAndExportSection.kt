@@ -125,10 +125,14 @@ fun StorageAndExportSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    if (isCalculatingSizes || currentCacheSizes == null) "..." else stringResource(
-                        R.string.count_users,
-                        currentCacheSizes.userCount
-                    ),
+                    if (isCalculatingSizes || currentCacheSizes == null) {
+                        "..."
+                    } else {
+                        stringResource(
+                            R.string.count_users,
+                            currentCacheSizes.userCount
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )
@@ -146,10 +150,14 @@ fun StorageAndExportSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    if (isCalculatingSizes || currentCacheSizes == null) "..." else stringResource(
-                        R.string.count_welcomed,
-                        currentCacheSizes.welcomedCount
-                    ),
+                    if (isCalculatingSizes || currentCacheSizes == null) {
+                        "..."
+                    } else {
+                        stringResource(
+                            R.string.count_welcomed,
+                            currentCacheSizes.welcomedCount
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )

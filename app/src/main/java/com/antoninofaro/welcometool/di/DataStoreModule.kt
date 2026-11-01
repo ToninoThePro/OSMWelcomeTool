@@ -33,12 +33,10 @@ object DataStoreModule {
     @NotifiedDataStore
     @Provides
     @Singleton
-    fun provideNotifiedDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        context.notifiedDataStore
+    fun provideNotifiedDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.notifiedDataStore
 
     @WelcomedDataStore
     @Provides
     @Singleton
-    fun provideWelcomedDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        context.welcomedDataStore
+    fun provideWelcomedDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.welcomedDataStore
 }

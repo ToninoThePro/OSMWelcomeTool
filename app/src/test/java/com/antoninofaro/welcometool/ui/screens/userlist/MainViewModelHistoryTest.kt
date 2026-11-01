@@ -101,45 +101,42 @@ class MainViewModelHistoryTest {
         Dispatchers.resetMain()
     }
 
-    private fun createChangeset(id: Long, createdAt: String, uid: Long): OsmChangeset {
-        return OsmChangeset(
-            id = id,
-            createdAt = createdAt,
-            uid = uid,
-            user = "User_$uid",
-            minLat = 15.0, minLon = 15.0, maxLat = 16.0, maxLon = 16.0
-        )
-    }
+    private fun createChangeset(id: Long, createdAt: String, uid: Long): OsmChangeset = OsmChangeset(
+        id = id,
+        createdAt = createdAt,
+        uid = uid,
+        user = "User_$uid",
+        minLat = 15.0,
+        minLon = 15.0,
+        maxLat = 16.0,
+        maxLon = 16.0
+    )
 
-    private fun createUserActivity(id: Long, bbox: String): UserAreaActivityWithUser {
-        return UserAreaActivityWithUser(
-            user = createUserEntity(id),
-            bbox = bbox,
-            lastChangesetDate = "2026-03-29T09:00:00Z",
-            lastChangesetId = id,
-            areaLastUpdated = System.currentTimeMillis()
-        )
-    }
+    private fun createUserActivity(id: Long, bbox: String): UserAreaActivityWithUser = UserAreaActivityWithUser(
+        user = createUserEntity(id),
+        bbox = bbox,
+        lastChangesetDate = "2026-03-29T09:00:00Z",
+        lastChangesetId = id,
+        areaLastUpdated = System.currentTimeMillis()
+    )
 
-    private fun createUserEntity(id: Long): UserEntity {
-        return UserEntity(
-            id = id,
-            displayName = "User_$id",
-            accountCreated = "2020-01-01T00:00:00Z",
-            description = null,
-            accountAge = 1000,
-            isNewcomer = false,
-            isReturning = false,
-            isPowerUser = false,
-            totalEdits = 100,
-            firstChangesetDate = null,
-            lastActiveDate = "2026-03-29T09:00:00Z",
-            osmchaLikes = 0,
-            osmchaDislikes = 0,
-            blocksReceived = 0,
-            lastUpdated = System.currentTimeMillis()
-        )
-    }
+    private fun createUserEntity(id: Long): UserEntity = UserEntity(
+        id = id,
+        displayName = "User_$id",
+        accountCreated = "2020-01-01T00:00:00Z",
+        description = null,
+        accountAge = 1000,
+        isNewcomer = false,
+        isReturning = false,
+        isPowerUser = false,
+        totalEdits = 100,
+        firstChangesetDate = null,
+        lastActiveDate = "2026-03-29T09:00:00Z",
+        osmchaLikes = 0,
+        osmchaDislikes = 0,
+        blocksReceived = 0,
+        lastUpdated = System.currentTimeMillis()
+    )
 
     @Test
     fun `test two areas with independent cursors and flags`() = runTest {
@@ -174,72 +171,70 @@ class MainViewModelHistoryTest {
     }
 
     @Test
-    fun `MIN createdAt filtered by fetchSource history is not contaminated by user changesets`() =
-        runTest {
-            val bbox = "10.0,10.0,20.0,20.0"
-            whenever(areaSyncStateDao.getSyncState(bbox)).thenReturn(
-                AreaSyncStateEntity(
-                    bbox,
-                    backwardCursorDate = null
-                )
+    fun `MIN createdAt filtered by fetchSource history is not contaminated by user changesets`() = runTest {
+        val bbox = "10.0,10.0,20.0,20.0"
+        whenever(areaSyncStateDao.getSyncState(bbox)).thenReturn(
+            AreaSyncStateEntity(
+                bbox,
+                backwardCursorDate = null
             )
-            // getOldestChangesetDateForBBox queries WHERE bbox = :bbox AND fetchSource = 'history'
-            whenever(changesetDao.getOldestChangesetDateForBBox(bbox))
-                .thenReturn("2026-03-01T00:00:00Z")
+        )
+        // getOldestChangesetDateForBBox queries WHERE bbox = :bbox AND fetchSource = 'history'
+        whenever(changesetDao.getOldestChangesetDateForBBox(bbox))
+            .thenReturn("2026-03-01T00:00:00Z")
 
-            whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
-                .thenReturn(Result.Success(emptyList()))
-            whenever(
-                repository.fetchRecentChangesets(
-                    eq(bbox),
-                    eq("2004-01-01T00:00:00Z,2026-03-01T00:00:00Z"),
-                    eq(100)
-                )
-            )
-                .thenReturn(Result.Success(emptyList()))
-
-            viewModel.fetchNextWindowFromNetwork()
-            advanceUntilIdle()
-
-            verify(changesetDao).getOldestChangesetDateForBBox(bbox)
-            verify(repository).fetchRecentChangesets(
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.Success(emptyList()))
+        whenever(
+            repository.fetchRecentChangesets(
                 eq(bbox),
                 eq("2004-01-01T00:00:00Z,2026-03-01T00:00:00Z"),
                 eq(100)
             )
-        }
+        )
+            .thenReturn(Result.Success(emptyList()))
+
+        viewModel.fetchNextWindowFromNetwork()
+        advanceUntilIdle()
+
+        verify(changesetDao).getOldestChangesetDateForBBox(bbox)
+        verify(repository).fetchRecentChangesets(
+            eq(bbox),
+            eq("2004-01-01T00:00:00Z,2026-03-01T00:00:00Z"),
+            eq(100)
+        )
+    }
 
     @Test
-    fun `page of 100 raw changesets totally filtered out does NOT set isHistoricalExhausted`() =
-        runTest {
-            val bbox = "10.0,10.0,20.0,20.0"
-            whenever(areaSyncStateDao.getSyncState(bbox)).thenReturn(AreaSyncStateEntity(bbox))
-            whenever(changesetDao.getOldestChangesetDateForBBox(bbox))
-                .thenReturn("2026-03-29T10:00:00Z")
+    fun `page of 100 raw changesets totally filtered out does NOT set isHistoricalExhausted`() = runTest {
+        val bbox = "10.0,10.0,20.0,20.0"
+        whenever(areaSyncStateDao.getSyncState(bbox)).thenReturn(AreaSyncStateEntity(bbox))
+        whenever(changesetDao.getOldestChangesetDateForBBox(bbox))
+            .thenReturn("2026-03-29T10:00:00Z")
 
-            // 100 raw changesets that lie OUTSIDE the bbox (e.g. minLat/minLon 80.0)
-            val rawList = (1L..100L).map {
-                OsmChangeset(
-                    id = it,
-                    createdAt = "2026-03-29T09:00:00Z",
-                    uid = it,
-                    user = "u$it",
-                    minLat = 80.0,
-                    minLon = 80.0,
-                    maxLat = 81.0,
-                    maxLon = 81.0
-                )
-            }
-            whenever(repository.fetchRecentChangesets(eq(bbox), anyOrNull(), eq(100))).thenReturn(
-                Result.Success(rawList)
+        // 100 raw changesets that lie OUTSIDE the bbox (e.g. minLat/minLon 80.0)
+        val rawList = (1L..100L).map {
+            OsmChangeset(
+                id = it,
+                createdAt = "2026-03-29T09:00:00Z",
+                uid = it,
+                user = "u$it",
+                minLat = 80.0,
+                minLon = 80.0,
+                maxLat = 81.0,
+                maxLon = 81.0
             )
-
-            viewModel.fetchNextWindowFromNetwork()
-            advanceUntilIdle()
-
-            // Raw size is 100, so isHistoricalExhausted must NOT be set to true
-            verify(areaSyncStateDao).insertOrUpdate(argThat { !isHistoricalExhausted })
         }
+        whenever(repository.fetchRecentChangesets(eq(bbox), anyOrNull(), eq(100))).thenReturn(
+            Result.Success(rawList)
+        )
+
+        viewModel.fetchNextWindowFromNetwork()
+        advanceUntilIdle()
+
+        // Raw size is 100, so isHistoricalExhausted must NOT be set to true
+        verify(areaSyncStateDao).insertOrUpdate(argThat { !isHistoricalExhausted })
+    }
 
     @Test
     fun `100 IDs already in Room does not set isHistoricalExhausted`() = runTest {
@@ -292,9 +287,11 @@ class MainViewModelHistoryTest {
         advanceUntilIdle()
 
         // Cursor should shift to 2026-03-29T09:00:01Z (oldest + 1 second)
-        verify(areaSyncStateDao).insertOrUpdate(argThat {
-            backwardCursorDate == "2026-03-29T09:00:01Z"
-        })
+        verify(areaSyncStateDao).insertOrUpdate(
+            argThat {
+                backwardCursorDate == "2026-03-29T09:00:01Z"
+            }
+        )
     }
 
     @Test

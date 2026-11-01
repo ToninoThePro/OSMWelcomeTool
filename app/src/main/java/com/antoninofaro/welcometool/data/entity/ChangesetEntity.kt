@@ -42,7 +42,9 @@ data class ChangesetEntity(
         val tagsMap = try {
             if (!tagsJson.isNullOrBlank()) {
                 kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(tagsJson)
-            } else null
+            } else {
+                null
+            }
         } catch (_: Exception) {
             null
         }

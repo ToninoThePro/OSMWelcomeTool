@@ -13,31 +13,28 @@ import com.antoninofaro.welcometool.data.repository.AppSettings
 import com.antoninofaro.welcometool.data.repository.OsmRepository
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
 import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
-import com.antoninofaro.welcometool.domain.UserAnalysis
 import com.antoninofaro.welcometool.domain.UserAnalyzer
 import com.antoninofaro.welcometool.utils.ConnectivityObserver
-import com.antoninofaro.welcometool.utils.Constants
 import com.antoninofaro.welcometool.utils.intersectsBBox
 import com.antoninofaro.welcometool.utils.toAnalysis
 import com.antoninofaro.welcometool.utils.toEntity
 import com.antoninofaro.welcometool.utils.toOsmUser
 import com.antoninofaro.welcometool.utils.toUiModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
-import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -50,7 +47,7 @@ class MainViewModel @Inject constructor(
     private val userDao: UserDao,
     private val changesetDao: com.antoninofaro.welcometool.data.local.dao.ChangesetDao,
     private val settingsRepository: SettingsRepository,
-    private val connectivityObserver: ConnectivityObserver,
+    private val connectivityObserver: ConnectivityObserver
 ) : ViewModel() {
 
     companion object {
@@ -76,16 +73,16 @@ class MainViewModel @Inject constructor(
     ): List<com.antoninofaro.welcometool.data.model.ChangesetUiModel> {
         val entities = changesetDao.getChangesetsForBBoxFiltered(
             bbox = _uiState.value.selectedBBox,
+            uidFilter = uid,
             searchTerm = "",
             filterReviewRequested = false,
             filterAnomalies = false,
-            limit = 100, // get more to filter in memory since we filter by uid
+            limit = limit,
             offset = 0
-        ).filter { it.uid == uid }.take(limit)
+        )
 
         return entities.map { it.toUiModel(_uiState.value.isOnline) }
     }
-
 
     private val welcomedMutex = Mutex()
     private val toggleMutex = Mutex()
@@ -170,7 +167,8 @@ class MainViewModel @Inject constructor(
                     return@launch
                 }
 
-                val isHistoricalExhausted = areaSyncStateDao.getSyncState(selectedBBox)?.isHistoricalExhausted == true
+                val isHistoricalExhausted =
+                    areaSyncStateDao.getSyncState(selectedBBox)?.isHistoricalExhausted == true
 
                 _uiState.value = _uiState.value.copy(
                     users = refreshedUsers,
@@ -184,7 +182,6 @@ class MainViewModel @Inject constructor(
                     selectedBBox,
                     currentPageOffset
                 )
-
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -282,28 +279,32 @@ class MainViewModel @Inject constructor(
         val changesets = rawChangesets.filter { it.intersectsBBox(bbox) }
 
         if (changesets.isNotEmpty()) {
-            changesetDao.insertOrUpdateChangesets(changesets.map {
-                val tagsJson = if (!it.tags.isNullOrEmpty()) {
-                    kotlinx.serialization.json.Json.encodeToString(it.tags)
-                } else null
-                com.antoninofaro.welcometool.data.entity.ChangesetEntity(
-                    id = it.id,
-                    bbox = bbox,
-                    createdAt = it.createdAt,
-                    closedAt = it.closedAt,
-                    open = it.open,
-                    user = it.user,
-                    uid = it.uid,
-                    minLat = it.minLat,
-                    minLon = it.minLon,
-                    maxLat = it.maxLat,
-                    maxLon = it.maxLon,
-                    numChanges = it.totalChanges,
-                    commentsCount = it.commentsCount,
-                    tagsJson = tagsJson,
-                    fetchSource = "history"
-                )
-            })
+            changesetDao.insertOrUpdateChangesets(
+                changesets.map {
+                    val tagsJson = if (!it.tags.isNullOrEmpty()) {
+                        kotlinx.serialization.json.Json.encodeToString(it.tags)
+                    } else {
+                        null
+                    }
+                    com.antoninofaro.welcometool.data.entity.ChangesetEntity(
+                        id = it.id,
+                        bbox = bbox,
+                        createdAt = it.createdAt,
+                        closedAt = it.closedAt,
+                        open = it.open,
+                        user = it.user,
+                        uid = it.uid,
+                        minLat = it.minLat,
+                        minLon = it.minLon,
+                        maxLat = it.maxLat,
+                        maxLon = it.maxLon,
+                        numChanges = it.totalChanges,
+                        commentsCount = it.commentsCount,
+                        tagsJson = tagsJson,
+                        fetchSource = "history"
+                    )
+                }
+            )
         }
 
         return processUsersFromChangesets(bbox, changesets)
@@ -315,7 +316,7 @@ class MainViewModel @Inject constructor(
     ): Int {
         if (changesets.isEmpty()) return 0
 
-        // changesets is sorted descending (newest first). 
+        // changesets is sorted descending (newest first).
         // reversed() makes it ascending (oldest first).
         // associateBy overwrites duplicates, so the map retains the last
         // encountered (which is the newest).
@@ -403,10 +404,9 @@ class MainViewModel @Inject constructor(
         return allProcessedUsers.size
     }
 
-    private fun buildTimeRange(cursorEnd: String?): String? {
-        return cursorEnd?.let { "2004-01-01T00:00:00Z,$it" }
+    private fun buildTimeRange(cursorEnd: String?): String? = cursorEnd?.let {
+        "2004-01-01T00:00:00Z,$it"
     }
-
 
     private suspend fun loadLocalUsersPage(bbox: String, offset: Int): List<UserUiModel> {
         val state = _uiState.value
@@ -431,7 +431,6 @@ class MainViewModel @Inject constructor(
             .let { users -> sortUsersByAreaActivity(users) }
     }
 
-
     private suspend fun loadCachedUsersOrShowError(bbox: String, fallbackErrorMessage: String) {
         val cachedUsers = loadLocalUsersPage(bbox, currentPageOffset)
         if (cachedUsers.isNotEmpty()) {
@@ -449,12 +448,10 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun sortUsersByAreaActivity(users: List<UserUiModel>): List<UserUiModel> {
-        return users.sortedWith(
-            compareByDescending<UserUiModel> { it.analysis.lastActiveDate ?: "" }
-                .thenByDescending { it.lastUpdated }
-        )
-    }
+    private fun sortUsersByAreaActivity(users: List<UserUiModel>): List<UserUiModel> = users.sortedWith(
+        compareByDescending<UserUiModel> { it.analysis.lastActiveDate ?: "" }
+            .thenByDescending { it.lastUpdated }
+    )
 
     private fun isUserUpdateRequired(cached: UserEntity?, recent: OsmChangeset): Boolean {
         if (cached == null) return true
@@ -485,7 +482,6 @@ class MainViewModel @Inject constructor(
         return isStale && !isDormant
     }
 
-
     private suspend fun getWelcomedIds(forceRefresh: Boolean = false): Set<String> {
         return welcomedMutex.withLock {
             if (!forceRefresh) {
@@ -494,7 +490,6 @@ class MainViewModel @Inject constructor(
             welcomedUserStorage.getAllWelcomedIds().also { welcomedIdsCache = it }
         }
     }
-
 
     fun loadOsmchaForUser(userId: Long) {
         viewModelScope.launch {
@@ -552,13 +547,17 @@ class MainViewModel @Inject constructor(
                 val (likes, dislikes) = result.data
                 val now = System.currentTimeMillis()
                 val updatedUsers = _uiState.value.users.map { userModel ->
-                    if (userModel.user.id == userId) userModel.copy(
-                        analysis = userModel.analysis.copy(
-                            osmchaLikes = likes,
-                            osmchaDislikes = dislikes
-                        ),
-                        osmchaLastChecked = now
-                    ) else userModel
+                    if (userModel.user.id == userId) {
+                        userModel.copy(
+                            analysis = userModel.analysis.copy(
+                                osmchaLikes = likes,
+                                osmchaDislikes = dislikes
+                            ),
+                            osmchaLastChecked = now
+                        )
+                    } else {
+                        userModel
+                    }
                 }
                 _uiState.value = _uiState.value.copy(
                     osmchaState = OsmchaState.Loaded,
@@ -746,7 +745,7 @@ class MainViewModel @Inject constructor(
         val next = !_uiState.value.filterOnlyNotWelcomed
         _uiState.value = _uiState.value.copy(
             filterOnlyNotWelcomed = next,
-            filterOnlyWelcomed = if (next) false else _uiState.value.filterOnlyWelcomed
+            filterOnlyWelcomed = !next && _uiState.value.filterOnlyWelcomed
         )
         reloadLocalData()
     }
@@ -755,23 +754,28 @@ class MainViewModel @Inject constructor(
         val next = !_uiState.value.filterOnlyWelcomed
         _uiState.value = _uiState.value.copy(
             filterOnlyWelcomed = next,
-            filterOnlyNotWelcomed = if (next) false else _uiState.value.filterOnlyNotWelcomed
+            filterOnlyNotWelcomed = !next && _uiState.value.filterOnlyNotWelcomed
         )
         reloadLocalData()
     }
 
     fun loadMoreLocalUsers() {
-        if (_uiState.value.isPaging || _uiState.value.isLoading || _uiState.value.hasReachedEnd) return
+        if (_uiState.value.isPaging ||
+            _uiState.value.isLoading ||
+            _uiState.value.hasReachedEnd
+        ) {
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isPaging = true, errorMessage = null)
             try {
                 val nextOffset = _uiState.value.users.size
                 val nextUsers = loadLocalUsersPage(_uiState.value.selectedBBox, nextOffset)
                 currentPageOffset = nextOffset
-                
+
                 val currentUsers = _uiState.value.users
                 val allUsers = (currentUsers + nextUsers).distinctBy { it.user.id }
-                
+
                 _uiState.value = _uiState.value.copy(
                     users = allUsers,
                     hasReachedEnd = nextUsers.size < LOCAL_PAGE_SIZE
@@ -796,8 +800,10 @@ class MainViewModel @Inject constructor(
             try {
                 fetchNextUsersWindowFromNetwork(_uiState.value.selectedBBox)
                 _uiState.value = _uiState.value.copy(lastSyncTimestamp = System.currentTimeMillis())
-                
-                val isHistoricalExhausted = areaSyncStateDao.getSyncState(_uiState.value.selectedBBox)?.isHistoricalExhausted == true
+
+                val isHistoricalExhausted = areaSyncStateDao.getSyncState(
+                    _uiState.value.selectedBBox
+                )?.isHistoricalExhausted == true
                 _uiState.value = _uiState.value.copy(isHistoricalExhausted = isHistoricalExhausted)
 
                 // Append after the users already on screen: historical rows sort at the end.
@@ -838,7 +844,6 @@ class MainViewModel @Inject constructor(
     fun onPullToRefresh() {
         loadData(forceRefresh = true)
     }
-
 
     suspend fun getUserById(userId: Long): UserUiModel? {
         val inMemory = _uiState.value.users.find { it.user.id == userId }
@@ -921,6 +926,4 @@ class MainViewModel @Inject constructor(
             )
         }
     }
-
-
 }

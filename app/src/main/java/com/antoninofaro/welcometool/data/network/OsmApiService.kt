@@ -10,9 +10,7 @@ import retrofit2.http.Query
 interface OsmApiService {
 
     @GET("api/0.6/changeset/{id}.json")
-    suspend fun getChangesetById(
-        @retrofit2.http.Path("id") id: Long
-    ): SingleOsmChangesetWrapper
+    suspend fun getChangesetById(@retrofit2.http.Path("id") id: Long): SingleOsmChangesetWrapper
 
     @GET("api/0.6/changesets.json")
     suspend fun getRecentChangesets(
@@ -22,14 +20,10 @@ interface OsmApiService {
     ): OsmChangesetWrapper
 
     @GET("api/0.6/user/{id}.json")
-    suspend fun getUserDetail(
-        @retrofit2.http.Path("id") id: Long
-    ): OsmUserWrapper
+    suspend fun getUserDetail(@retrofit2.http.Path("id") id: Long): OsmUserWrapper
 
     @GET("api/0.6/users.json")
-    suspend fun getUsersDetails(
-        @Query("users") userIds: String
-    ): OsmUsersWrapper
+    suspend fun getUsersDetails(@Query("users") userIds: String): OsmUsersWrapper
 
     @GET("api/0.6/changesets.json")
     suspend fun getUserChangesets(
@@ -53,12 +47,8 @@ interface OsmApiService {
     ): OsmChangesetWrapper
 
     @GET("api/0.6/changesets.json")
-    suspend fun getChangesetsByIds(
-        @Query("changesets") ids: String
-    ): OsmChangesetWrapper
+    suspend fun getChangesetsByIds(@Query("changesets") ids: String): OsmChangesetWrapper
 
     @GET("api/0.6/changeset/{id}/download")
-    suspend fun getChangesetDownload(
-        @retrofit2.http.Path("id") id: Long
-    ): okhttp3.ResponseBody
+    suspend fun getChangesetDownload(@retrofit2.http.Path("id") id: Long): okhttp3.ResponseBody
 }

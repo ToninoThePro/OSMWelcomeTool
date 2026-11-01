@@ -24,12 +24,10 @@ object AvatarUtils {
      * @param displayName Nome da usare per Gravatar fallback
      * @return URL valido dell'immagine
      */
-    fun getProfileImageUrl(osmImageUrl: String?, displayName: String, size: Int = 128): String? {
-        return if (!osmImageUrl.isNullOrBlank()) {
-            osmImageUrl
-        } else {
-            // Usa Gravatar con identicon come fallback
-            getGravatarUrl(displayName, size)
-        }
+    fun getProfileImageUrl(osmImageUrl: String?, displayName: String, size: Int = 128): String? = if (!osmImageUrl.isNullOrBlank()) {
+        osmImageUrl
+    } else {
+        // Usa Gravatar con identicon come fallback
+        getGravatarUrl(displayName, size)
     }
 }

@@ -34,15 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.antoninofaro.welcometool.R
+import com.antoninofaro.welcometool.data.model.CountWrapper
 import com.antoninofaro.welcometool.data.model.OsmUser
 import com.antoninofaro.welcometool.domain.UserAnalysis
 import com.antoninofaro.welcometool.ui.screens.userlist.OsmchaState
-import com.antoninofaro.welcometool.utils.formatRelativeTime
-import androidx.compose.ui.tooling.preview.Preview
 import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
-import com.antoninofaro.welcometool.data.model.CountWrapper
+import com.antoninofaro.welcometool.utils.formatRelativeTime
 
 @Composable
 internal fun UserDetailsCard(
@@ -181,13 +181,13 @@ internal fun UserDetailsCard(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = AssistChipDefaults.assistChipColors(
                                     containerColor =
-                                        MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.primaryContainer,
                                     labelColor =
-                                        MaterialTheme.colorScheme.onPrimaryContainer,
+                                    MaterialTheme.colorScheme.onPrimaryContainer,
                                     disabledContainerColor =
-                                        MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.primaryContainer,
                                     disabledLabelColor =
-                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    MaterialTheme.colorScheme.onPrimaryContainer
                                 ),
                                 border = AssistChipDefaults.assistChipBorder(
                                     enabled = true,
@@ -206,13 +206,13 @@ internal fun UserDetailsCard(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = AssistChipDefaults.assistChipColors(
                                     containerColor =
-                                        MaterialTheme.colorScheme.errorContainer,
+                                    MaterialTheme.colorScheme.errorContainer,
                                     labelColor =
-                                        MaterialTheme.colorScheme.onErrorContainer,
+                                    MaterialTheme.colorScheme.onErrorContainer,
                                     disabledContainerColor =
-                                        MaterialTheme.colorScheme.errorContainer,
+                                    MaterialTheme.colorScheme.errorContainer,
                                     disabledLabelColor =
-                                        MaterialTheme.colorScheme.onErrorContainer
+                                    MaterialTheme.colorScheme.onErrorContainer
                                 ),
                                 border = AssistChipDefaults.assistChipBorder(
                                     enabled = true,

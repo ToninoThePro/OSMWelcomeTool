@@ -235,10 +235,10 @@ class NewUserWorkerLogicTest {
         val maxId = changesets.maxOf { it.id }
 
         // lastKnownId == 0 → initial scan, no notification
-        val shouldNotify = maxId > settings.lastKnownChangesetId
-                && settings.lastKnownChangesetId != 0L
-                && settings.showNewChangesetNotifications
-                && changesets.isNotEmpty()
+        val shouldNotify = maxId > settings.lastKnownChangesetId &&
+            settings.lastKnownChangesetId != 0L &&
+            settings.showNewChangesetNotifications &&
+            changesets.isNotEmpty()
 
         assertThat(maxId).isGreaterThan(0L)
         assertThat(shouldNotify).isFalse()
@@ -250,10 +250,10 @@ class NewUserWorkerLogicTest {
         val changesets = listOf(createMockChangeset(100L, 1L, "user1"))
         val maxId = changesets.maxOf { it.id }
 
-        val shouldNotify = maxId > settings.lastKnownChangesetId
-                && settings.lastKnownChangesetId != 0L
-                && settings.showNewChangesetNotifications
-                && changesets.isNotEmpty()
+        val shouldNotify = maxId > settings.lastKnownChangesetId &&
+            settings.lastKnownChangesetId != 0L &&
+            settings.showNewChangesetNotifications &&
+            changesets.isNotEmpty()
 
         assertThat(shouldNotify).isTrue()
     }
@@ -275,47 +275,41 @@ class NewUserWorkerLogicTest {
 
     // ==================== HELPER FUNCTIONS ====================
 
-    private fun createMockChangeset(id: Long, uid: Long, username: String): OsmChangeset {
-        return OsmChangeset(
-            id = id,
-            createdAt = "2026-02-23T10:00:00Z",
-            closedAt = "2026-02-23T11:00:00Z",
-            open = false,
-            user = username,
-            uid = uid,
-            minLat = 37.0,
-            minLon = 13.0,
-            maxLat = 38.0,
-            maxLon = 14.0,
-            numChanges = 10,
-            commentsCount = 0,
-            tags = mapOf("comment" to "Test changeset")
-        )
-    }
+    private fun createMockChangeset(id: Long, uid: Long, username: String): OsmChangeset = OsmChangeset(
+        id = id,
+        createdAt = "2026-02-23T10:00:00Z",
+        closedAt = "2026-02-23T11:00:00Z",
+        open = false,
+        user = username,
+        uid = uid,
+        minLat = 37.0,
+        minLon = 13.0,
+        maxLat = 38.0,
+        maxLon = 14.0,
+        numChanges = 10,
+        commentsCount = 0,
+        tags = mapOf("comment" to "Test changeset")
+    )
 
-    private fun createMockNewcomerUser(uid: Long, username: String): OsmUser {
-        return OsmUser(
-            id = uid,
-            displayName = username,
-            accountCreated = "2026-01-01T00:00:00Z", // Account recente
-            description = "Test newcomer user",
-            img = null,
-            roles = emptyList(),
-            changesets = CountWrapper(count = 5), // Poche modifiche
-            traces = null
-        )
-    }
+    private fun createMockNewcomerUser(uid: Long, username: String): OsmUser = OsmUser(
+        id = uid,
+        displayName = username,
+        accountCreated = "2026-01-01T00:00:00Z", // Account recente
+        description = "Test newcomer user",
+        img = null,
+        roles = emptyList(),
+        changesets = CountWrapper(count = 5), // Poche modifiche
+        traces = null
+    )
 
-    private fun createMockPowerUser(uid: Long, username: String): OsmUser {
-        return OsmUser(
-            id = uid,
-            displayName = username,
-            accountCreated = "2020-01-01T00:00:00Z", // Account vecchio
-            description = "Test power user",
-            img = null,
-            roles = emptyList(),
-            changesets = CountWrapper(count = 5000), // Molte modifiche
-            traces = null
-        )
-    }
+    private fun createMockPowerUser(uid: Long, username: String): OsmUser = OsmUser(
+        id = uid,
+        displayName = username,
+        accountCreated = "2020-01-01T00:00:00Z", // Account vecchio
+        description = "Test power user",
+        img = null,
+        roles = emptyList(),
+        changesets = CountWrapper(count = 5000), // Molte modifiche
+        traces = null
+    )
 }

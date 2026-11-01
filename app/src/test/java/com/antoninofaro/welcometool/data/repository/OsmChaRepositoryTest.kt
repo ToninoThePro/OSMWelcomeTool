@@ -4,6 +4,7 @@ import com.antoninofaro.welcometool.data.network.OsmChaResponse
 import com.antoninofaro.welcometool.data.network.OsmChaService
 import com.antoninofaro.welcometool.data.network.OsmChaUserResponse
 import com.google.common.truth.Truth.assertThat
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Before
@@ -13,7 +14,6 @@ import org.mockito.Mockito.`when`
 import org.mockito.MockitoAnnotations
 import retrofit2.HttpException
 import retrofit2.Response
-import java.io.IOException
 
 class OsmChaRepositoryTest {
 

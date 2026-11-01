@@ -48,7 +48,6 @@ fun ProfileAvatar(
             contentScale = ContentScale.Crop
         )
     } else {
-
         // Fallback to initials
         Box(
             modifier = modifier

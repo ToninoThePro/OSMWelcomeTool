@@ -16,6 +16,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
@@ -23,8 +25,6 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import timber.log.Timber
-import java.util.concurrent.TimeUnit
-import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -85,8 +85,12 @@ object NetworkModule {
                         if (parts.size == 2) {
                             val token = parts[1].trim()
                             "${parts[0]}Authorization: Token ${TokenMasker.mask(token)}"
-                        } else message
-                    } else message
+                        } else {
+                            message
+                        }
+                    } else {
+                        message
+                    }
 
                 Timber.tag("OkHttp").v(maskedMessage)
             }.apply {
@@ -119,10 +123,7 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOsmApiService(
-        @OsmClient client: OkHttpClient,
-        json: Json
-    ): OsmApiService {
+    fun provideOsmApiService(@OsmClient client: OkHttpClient, json: Json): OsmApiService {
         val contentType = "application/json".toMediaType()
         return Retrofit.Builder()
             .baseUrl(BuildConfig.OSM_API_BASE_URL)
@@ -164,10 +165,7 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOsmChaService(
-        @OsmChaClient client: OkHttpClient,
-        json: Json
-    ): OsmChaService {
+    fun provideOsmChaService(@OsmChaClient client: OkHttpClient, json: Json): OsmChaService {
         val contentType = "application/json".toMediaType()
         return Retrofit.Builder()
             .baseUrl(BuildConfig.OSMCHA_API_BASE_URL)
@@ -184,12 +182,10 @@ object NetworkModule {
         @BaseClient baseClient: OkHttpClient,
         settingsRepository: SettingsRepository,
         @NominatimCache cache: Cache
-    ): OkHttpClient {
-        return baseClient.newBuilder()
-            .cache(cache)
-            .addNetworkInterceptor(NominatimCacheControlInterceptor(settingsRepository))
-            .build()
-    }
+    ): OkHttpClient = baseClient.newBuilder()
+        .cache(cache)
+        .addNetworkInterceptor(NominatimCacheControlInterceptor(settingsRepository))
+        .build()
 
     @Provides
     @Singleton

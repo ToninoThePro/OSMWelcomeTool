@@ -1,6 +1,5 @@
 package com.antoninofaro.welcometool.data.local.dao
 
-
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -120,8 +119,6 @@ interface UserDao {
         offset: Int
     ): List<UserAreaActivityWithUser>
 
-
-
     @Query(
         """
         SELECT u.*, a.bbox AS bbox, a.lastChangesetDate AS lastChangesetDate,
@@ -132,17 +129,10 @@ interface UserDao {
         ORDER BY a.lastChangesetDate DESC, a.lastChangesetId DESC, a.lastUpdated DESC
         """
     )
-    suspend fun searchUsersForBBox(
-        bbox: String,
-        searchTerm: String
-    ): List<UserAreaActivityWithUser>
+    suspend fun searchUsersForBBox(bbox: String, searchTerm: String): List<UserAreaActivityWithUser>
 
     @Query("UPDATE users SET isWelcomed = :isWelcomed, lastUpdated = :updatedAt WHERE id = :userId")
-    suspend fun updateWelcomedStatus(
-        userId: Long,
-        isWelcomed: Boolean,
-        updatedAt: Long
-    )
+    suspend fun updateWelcomedStatus(userId: Long, isWelcomed: Boolean, updatedAt: Long)
 
     @Query(
         """

@@ -5,11 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.antoninofaro.welcometool.di.WelcomedDataStore
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class WelcomedUserStorage @Inject constructor(
@@ -22,8 +22,11 @@ class WelcomedUserStorage @Inject constructor(
 
     suspend fun setWelcomed(userId: Long, isWelcomed: Boolean) {
         store.edit { prefs ->
-            if (isWelcomed) prefs[key] = (prefs[key] ?: emptySet()) + userId.toString()
-            else prefs[key] = (prefs[key] ?: emptySet()) - userId.toString()
+            if (isWelcomed) {
+                prefs[key] = (prefs[key] ?: emptySet()) + userId.toString()
+            } else {
+                prefs[key] = (prefs[key] ?: emptySet()) - userId.toString()
+            }
         }
     }
 

@@ -27,14 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.antoninofaro.welcometool.data.entity.ChangesetEntity
 import com.antoninofaro.welcometool.data.model.ChangesetUiModel
 import com.antoninofaro.welcometool.ui.components.BBoxMiniMap
+import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
 import com.antoninofaro.welcometool.utils.formatRelativeTime
 import com.antoninofaro.welcometool.utils.parseIsoToMillis
-import androidx.compose.ui.tooling.preview.Preview
-import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
-import com.antoninofaro.welcometool.data.entity.ChangesetEntity
 
 @Composable
 internal fun ChangesetHeaderCard(
@@ -176,10 +176,7 @@ internal fun ChangesetHeaderCard(
 }
 
 @Composable
-internal fun ChangesetMapAreaCard(
-    uiModel: ChangesetUiModel,
-    modifier: Modifier = Modifier
-) {
+internal fun ChangesetMapAreaCard(uiModel: ChangesetUiModel, modifier: Modifier = Modifier) {
     val entity = uiModel.entity
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -238,4 +235,3 @@ fun ChangesetHeaderCardPreview() {
         )
     }
 }
-

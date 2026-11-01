@@ -146,23 +146,21 @@ class OsmRepositoryTest {
         assertThat(changesets).isEmpty()
     }
 
-    private fun createMockChangeset(id: Long, createdAt: String): OsmChangeset {
-        return OsmChangeset(
-            id = id,
-            createdAt = createdAt,
-            closedAt = createdAt,
-            open = false,
-            user = "TestUser",
-            uid = 123L,
-            minLat = 37.0,
-            minLon = 13.0,
-            maxLat = 38.0,
-            maxLon = 14.0,
-            numChanges = 10,
-            commentsCount = 0,
-            tags = null
-        )
-    }
+    private fun createMockChangeset(id: Long, createdAt: String): OsmChangeset = OsmChangeset(
+        id = id,
+        createdAt = createdAt,
+        closedAt = createdAt,
+        open = false,
+        user = "TestUser",
+        uid = 123L,
+        minLat = 37.0,
+        minLon = 13.0,
+        maxLat = 38.0,
+        maxLon = 14.0,
+        numChanges = 10,
+        commentsCount = 0,
+        tags = null
+    )
 
     @Test
     fun `searchUserByUsername returns success with user`() = runTest {
@@ -240,4 +238,3 @@ class OsmRepositoryTest {
         assertThat(result.isError).isTrue()
     }
 }
-

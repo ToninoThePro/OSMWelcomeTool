@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -15,9 +16,10 @@ import com.antoninofaro.welcometool.MainActivity
 import com.antoninofaro.welcometool.R
 import com.antoninofaro.welcometool.data.model.OsmChangeset
 import dagger.hilt.android.qualifiers.ApplicationContext
-import timber.log.Timber
+import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
+import timber.log.Timber
 
 @Singleton
 class NotificationHelper @Inject constructor(
@@ -26,9 +28,15 @@ class NotificationHelper @Inject constructor(
 
     companion object {
         const val CHANNEL_ID = "osm_updates_channel"
+        const val SILENT_CHANNEL_ID = "osm_updates_channel_silent"
         const val NOTIFICATION_ID = 1001
         const val NEW_MAPPER_CHANNEL = "NEW_MAPPER_CHANNEL"
+        const val SILENT_NEW_MAPPER_CHANNEL = "NEW_MAPPER_CHANNEL_SILENT"
         const val NEW_USER_NOTIFICATION_ID = 2001
+        const val FIRST_SIGHTING_NOTIFICATION_ID = 2002
+
+        private const val QUIET_HOURS_START = 22
+        private const val QUIET_HOURS_END = 7
     }
 
     private fun NotificationCompat.Builder.setTimeoutSafe(timeoutMs: Long) {
@@ -37,35 +45,62 @@ class NotificationHelper @Inject constructor(
         }
     }
 
+    private fun isQuietNow(quietHoursEnabled: Boolean): Boolean {
+        if (!quietHoursEnabled) return false
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return hour >= QUIET_HOURS_START || hour < QUIET_HOURS_END
+    }
+
     fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val notificationManager: NotificationManager =
-                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-            // Main updates channel
-            val name = context.getString(R.string.channel_updates_name)
-            val descriptionText = context.getString(R.string.channel_updates_desc)
-            val channel = NotificationChannel(
+            // Quiet hours need dedicated channels: the sound of an existing channel cannot be
+            // changed after creation, and per-notification sound is ignored on Android 8+.
+            createChannel(
                 CHANNEL_ID,
-                name,
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = descriptionText
-            }
-            notificationManager.createNotificationChannel(channel)
-
-            // New mappers channel
-            val mapperName = context.getString(R.string.channel_new_mapper_name)
-            val mapperDesc = context.getString(R.string.channel_new_mapper_desc)
-            val mapperChannel = NotificationChannel(
+                R.string.channel_updates_name,
+                R.string.channel_updates_desc
+            )
+            createChannel(
+                SILENT_CHANNEL_ID,
+                R.string.channel_updates_silent_name,
+                R.string.channel_updates_desc,
+                silent = true
+            )
+            createChannel(
                 NEW_MAPPER_CHANNEL,
-                mapperName,
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = mapperDesc
-            }
-            notificationManager.createNotificationChannel(mapperChannel)
+                R.string.channel_new_mapper_name,
+                R.string.channel_new_mapper_desc
+            )
+            createChannel(
+                SILENT_NEW_MAPPER_CHANNEL,
+                R.string.channel_new_mapper_silent_name,
+                R.string.channel_new_mapper_desc,
+                silent = true
+            )
         }
+    }
+
+    private fun createChannel(
+        id: String,
+        @StringRes nameRes: Int,
+        @StringRes descRes: Int,
+        silent: Boolean = false
+    ) {
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val importance = if (silent) {
+            NotificationManager.IMPORTANCE_LOW
+        } else {
+            NotificationManager.IMPORTANCE_DEFAULT
+        }
+        val channel = NotificationChannel(id, context.getString(nameRes), importance).apply {
+            description = context.getString(descRes)
+            if (silent) {
+                setSound(null, null)
+                enableVibration(false)
+            }
+        }
+        notificationManager.createNotificationChannel(channel)
     }
 
     fun sendTestNotification() {
@@ -73,7 +108,6 @@ class NotificationHelper @Inject constructor(
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(context.getString(R.string.notif_test_title))
             .setContentText(context.getString(R.string.notif_test_body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
 
         try {
@@ -102,11 +136,7 @@ class NotificationHelper @Inject constructor(
         autoDismissHours: Int = 0,
         quietHours: Boolean = false
     ) {
-        val isQuiet = if (quietHours) {
-            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-            hour >= 22 || hour < 7
-        } else false
-        val priority = if (isQuiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT
+        val channelId = if (isQuietNow(quietHours)) SILENT_CHANNEL_ID else CHANNEL_ID
         try {
             if (Build.VERSION.SDK_INT >= 33) {
                 if (ActivityCompat.checkSelfPermission(
@@ -137,7 +167,7 @@ class NotificationHelper @Inject constructor(
                     val comment = cs.tags?.get("comment")
                         ?: context.getString(R.string.no_comment_placeholder)
 
-                    val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                    val builder = NotificationCompat.Builder(context, channelId)
                         .setSmallIcon(android.R.drawable.ic_dialog_map)
                         .setContentTitle(
                             context.getString(
@@ -152,8 +182,6 @@ class NotificationHelper @Inject constructor(
                                 comment
                             )
                         )
-                        .setPriority(priority)
-                        .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
                         .setContentIntent(pendingIntent)
                         .setAutoCancel(true)
 
@@ -203,13 +231,11 @@ class NotificationHelper @Inject constructor(
                     inboxStyle.addLine("${cs.user}: $comment")
                 }
 
-                val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                val builder = NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(android.R.drawable.ic_dialog_map)
                     .setContentTitle(context.getString(R.string.notif_changeset_content_title))
                     .setContentText(bodyText)
                     .setStyle(inboxStyle)
-                    .setPriority(priority)
-                    .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
                     .setContentIntent(pendingIntent)
                     .setAutoCancel(true)
 
@@ -229,11 +255,56 @@ class NotificationHelper @Inject constructor(
         autoDismissHours: Int = 0,
         quietHours: Boolean = false
     ) {
-        val isQuiet = if (quietHours) {
-            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-            hour >= 22 || hour < 7
-        } else false
-        val priority = if (isQuiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT
+        sendUserNotification(
+            users = newcomers,
+            notificationId = NEW_USER_NOTIFICATION_ID,
+            autoDismissHours = autoDismissHours,
+            quietHours = quietHours,
+            titleRes = R.string.notif_new_mapper_title,
+            textRes = R.string.notif_new_mapper_text,
+            pluralTitleRes = R.string.notif_new_mappers_plural_title,
+            pluralTextRes = R.string.notif_new_mappers_plural_text,
+            contentTitleRes = R.string.notif_new_mappers_content_title
+        )
+    }
+
+    fun sendFirstSightingNotification(
+        users: List<Triple<Long, String, String>>,
+        autoDismissHours: Int = 0,
+        quietHours: Boolean = false
+    ) {
+        sendUserNotification(
+            users = users,
+            notificationId = FIRST_SIGHTING_NOTIFICATION_ID,
+            autoDismissHours = autoDismissHours,
+            quietHours = quietHours,
+            titleRes = R.string.notif_first_sighting_title,
+            textRes = R.string.notif_first_sighting_text,
+            pluralTitleRes = R.string.notif_first_sightings_plural_title,
+            pluralTextRes = R.string.notif_first_sightings_plural_text,
+            contentTitleRes = R.string.notif_first_sightings_content_title
+        )
+    }
+
+    private fun sendUserNotification(
+        users: List<Triple<Long, String, String>>,
+        notificationId: Int,
+        autoDismissHours: Int,
+        quietHours: Boolean,
+        @StringRes titleRes: Int,
+        @StringRes textRes: Int,
+        @StringRes pluralTitleRes: Int,
+        @StringRes pluralTextRes: Int,
+        @StringRes contentTitleRes: Int
+    ) {
+        if (users.isEmpty()) return
+
+        val channelId = if (isQuietNow(quietHours)) {
+            SILENT_NEW_MAPPER_CHANNEL
+        } else {
+            NEW_MAPPER_CHANNEL
+        }
+
         if (Build.VERSION.SDK_INT >= 33) {
             if (ActivityCompat.checkSelfPermission(
                     context,
@@ -245,13 +316,9 @@ class NotificationHelper @Inject constructor(
             }
         }
 
-        val usernames = newcomers.map { it.second }
-        val areaName = newcomers.first().third
-
-        if (newcomers.size == 1) {
-            val newcomer = newcomers.first()
-            val uid = newcomer.first
-            val username = newcomer.second
+        val areaName = users.first().third
+        if (users.size == 1) {
+            val (uid, username, _) = users.first()
 
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -264,18 +331,10 @@ class NotificationHelper @Inject constructor(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
 
-            val builder = NotificationCompat.Builder(context, NEW_MAPPER_CHANNEL)
+            val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(context.getString(R.string.notif_new_mapper_title))
-                .setContentText(
-                    context.getString(
-                        R.string.notif_new_mapper_text,
-                        username,
-                        areaName
-                    )
-                )
-                .setPriority(priority)
-                .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
+                .setContentTitle(context.getString(titleRes))
+                .setContentText(context.getString(textRes, username, areaName))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
 
@@ -284,7 +343,7 @@ class NotificationHelper @Inject constructor(
             }
 
             NotificationManagerCompat.from(context)
-                .notify(NEW_USER_NOTIFICATION_ID, builder.build())
+                .notify(notificationId, builder.build())
         } else {
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -296,29 +355,20 @@ class NotificationHelper @Inject constructor(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val inboxStyle = NotificationCompat.InboxStyle()
-                .setBigContentTitle(
-                    context.getString(
-                        R.string.notif_new_mappers_plural_title,
-                        newcomers.size
-                    )
-                )
+                .setBigContentTitle(context.getString(contentTitleRes))
                 .setSummaryText(areaName)
-            newcomers.forEach { (_, username, _) ->
+            users.forEach { (_, username, _) ->
                 inboxStyle.addLine(username)
             }
 
-            val bodyText = context.getString(
-                R.string.notif_new_mappers_plural_text,
-                newcomers.size,
-                usernames.joinToString(", ")
-            )
-            val builder = NotificationCompat.Builder(context, NEW_MAPPER_CHANNEL)
+            val usernames = users.joinToString(", ") { it.second }
+            val bodyText = context.getString(pluralTextRes, users.size, usernames)
+
+            val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(context.getString(R.string.notif_new_mappers_content_title))
+                .setContentTitle(context.getString(pluralTitleRes, users.size))
                 .setContentText(bodyText)
                 .setStyle(inboxStyle)
-                .setPriority(priority)
-                .setSound(if (isQuiet) null else android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
 
@@ -327,7 +377,7 @@ class NotificationHelper @Inject constructor(
             }
 
             NotificationManagerCompat.from(context)
-                .notify(NEW_USER_NOTIFICATION_ID, builder.build())
+                .notify(notificationId, builder.build())
         }
     }
 }

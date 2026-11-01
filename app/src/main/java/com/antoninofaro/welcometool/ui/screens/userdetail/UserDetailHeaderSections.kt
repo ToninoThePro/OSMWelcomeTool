@@ -300,7 +300,8 @@ internal fun UserActionsRow(
                 .weight(1f)
                 .height(56.dp),
             shape = RoundedCornerShape(
-                topStart = 16.dp, bottomStart = 16.dp,
+                topStart = 16.dp,
+                bottomStart = 16.dp,
                 topEnd = if (analysis.isWelcomed) 16.dp else 0.dp,
                 bottomEnd = if (analysis.isWelcomed) 16.dp else 0.dp
             ),
@@ -332,8 +333,10 @@ internal fun UserActionsRow(
                         .height(56.dp)
                         .width(48.dp),
                     shape = RoundedCornerShape(
-                        topStart = 0.dp, bottomStart = 0.dp,
-                        topEnd = 16.dp, bottomEnd = 16.dp
+                        topStart = 0.dp,
+                        bottomStart = 0.dp,
+                        topEnd = 16.dp,
+                        bottomEnd = 16.dp
                     ),
                     colors = ButtonDefaults.buttonColors(containerColor = btnColor),
                     contentPadding = PaddingValues(0.dp)

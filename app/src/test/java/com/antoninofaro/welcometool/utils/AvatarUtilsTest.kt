@@ -86,7 +86,11 @@ class AvatarUtilsTest {
         // Verify the URL contains the correct MD5 hash for this email
         assertThat(url).contains("3eb2279441ebc03f5aab33533936787b")
         // Verify the complete URL format
-        assertThat(url).isEqualTo("https://www.gravatar.com/avatar/3eb2279441ebc03f5aab33533936787b?s=128&d=identicon&r=pg")
+        assertThat(
+            url
+        ).isEqualTo(
+            "https://www.gravatar.com/avatar/3eb2279441ebc03f5aab33533936787b?s=128&d=identicon&r=pg"
+        )
     }
 
     @Test

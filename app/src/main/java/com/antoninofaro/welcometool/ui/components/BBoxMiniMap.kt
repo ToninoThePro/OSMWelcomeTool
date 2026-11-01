@@ -19,11 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
 import org.maplibre.android.annotations.IconFactory
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
@@ -33,8 +35,6 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import androidx.compose.ui.tooling.preview.Preview
-import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
 
 private const val OPENFREEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/bright"
 
@@ -67,7 +67,7 @@ fun BBoxMiniMap(
             val isInspectionMode = LocalInspectionMode.current
 
             if (isInspectionMode) {
-                // Return a placeholder box in Compose Preview because MapLibre attempts to access 
+                // Return a placeholder box in Compose Preview because MapLibre attempts to access
                 // context.getFilesDir(), which is null in preview mode and throws NPE.
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -166,10 +166,10 @@ fun BBoxMiniMap(
 
                                     val maxSpan = maxOf(latSpan, lonSpan)
                                     val multiplier = when {
-                                        maxSpan < 0.0005 -> 4.0   // <50m: 4x context
-                                        maxSpan < 0.002 -> 3.0    // 50m-200m: 3x context
-                                        maxSpan < 0.01 -> 2.0     // 200m-1km: 2x context
-                                        else -> 1.4               // >1km: 1.4x context
+                                        maxSpan < 0.0005 -> 4.0 // <50m: 4x context
+                                        maxSpan < 0.002 -> 3.0 // 50m-200m: 3x context
+                                        maxSpan < 0.01 -> 2.0 // 200m-1km: 2x context
+                                        else -> 1.4 // >1km: 1.4x context
                                     }
 
                                     val minCameraSpan =
@@ -265,11 +265,7 @@ fun BBoxMiniMapPreview_NoData() {
 }
 
 @Composable
-fun BBoxMiniMap(
-    bboxString: String?,
-    modifier: Modifier = Modifier,
-    label: String? = null
-) {
+fun BBoxMiniMap(bboxString: String?, modifier: Modifier = Modifier, label: String? = null) {
     val parts = bboxString?.split(",")?.mapNotNull { it.trim().toDoubleOrNull() }
     val minLon = parts?.getOrNull(0)
     val minLat = parts?.getOrNull(1)

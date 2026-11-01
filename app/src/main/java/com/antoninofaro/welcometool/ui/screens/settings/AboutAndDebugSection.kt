@@ -114,7 +114,8 @@ fun AboutAndDebugSection(
                     R.string.debug_changeset_date,
                     settings.lastKnownChangesetDate.ifBlank {
                         stringResource(R.string.not_available)
-                    }),
+                    }
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 56.dp)
             )

@@ -3,8 +3,8 @@ package com.antoninofaro.welcometool.domain
 import androidx.compose.runtime.Immutable
 import com.antoninofaro.welcometool.data.model.OsmChangeset
 import com.antoninofaro.welcometool.data.model.OsmUser
-import timber.log.Timber
 import java.time.Instant
+import timber.log.Timber
 
 @Immutable
 data class UserAnalysis(
@@ -19,7 +19,7 @@ data class UserAnalysis(
     val osmchaLikes: Int,
     val osmchaDislikes: Int,
     val blocksReceived: Int,
-    val accountAge: Long,
+    val accountAge: Long
 )
 
 object UserAnalyzer {

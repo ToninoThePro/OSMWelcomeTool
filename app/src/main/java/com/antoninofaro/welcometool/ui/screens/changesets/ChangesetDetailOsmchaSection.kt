@@ -118,7 +118,8 @@ internal fun ChangesetOsmchaCard(
                     !it.equals(
                         "New mapper",
                         ignoreCase = true
-                    ) && !it.contains("user block", ignoreCase = true)
+                    ) &&
+                        !it.contains("user block", ignoreCase = true)
                 }
 
             if (entity.isOsmchaChecked) {

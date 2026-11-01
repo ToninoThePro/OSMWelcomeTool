@@ -9,6 +9,7 @@ data class ChangesetsUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isPaging: Boolean = false,
+    val dbOffset: Int = 0,
     val errorMessage: String? = null,
     val hasReachedEnd: Boolean = false,
     val searchTerm: String = "",

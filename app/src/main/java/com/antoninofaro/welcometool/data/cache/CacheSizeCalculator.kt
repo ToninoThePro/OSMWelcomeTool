@@ -7,14 +7,14 @@ import com.antoninofaro.welcometool.data.local.dao.ChangesetDao
 import com.antoninofaro.welcometool.data.repository.NotifiedUserStorage
 import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import timber.log.Timber
 import java.io.File
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 data class CacheSizesResult(
     val categorySizes: Map<String, Long>,
@@ -36,9 +36,7 @@ class CacheSizeCalculator @Inject constructor(
     private val welcomedUserStorage: WelcomedUserStorage? = null,
     private val notifiedUserStorage: NotifiedUserStorage? = null
 ) {
-    suspend fun calculateAllSizes(
-        cacheRegistry: CacheRegistry
-    ): CacheSizesResult = withContext(Dispatchers.IO.limitedParallelism(1)) {
+    suspend fun calculateAllSizes(cacheRegistry: CacheRegistry): CacheSizesResult = withContext(Dispatchers.IO.limitedParallelism(1)) {
         var originalPriority = -1
         try {
             originalPriority = Process.getThreadPriority(Process.myTid())
@@ -84,7 +82,9 @@ class CacheSizeCalculator @Inject constructor(
 
             try {
                 val cursorChangesets =
-                    appDatabase.openHelper.readableDatabase.query("SELECT COUNT(*) FROM changesets")
+                    appDatabase.openHelper.readableDatabase.query(
+                        "SELECT COUNT(*) FROM changesets"
+                    )
                 if (cursorChangesets.moveToFirst()) {
                     changesetCount = cursorChangesets.getInt(0)
                 }

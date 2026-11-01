@@ -64,7 +64,8 @@ fun WelcomedFilterDialog(
 
                 listOf(
                     WelcomedFilterOption.ALL to "Tutti gli utenti",
-                    WelcomedFilterOption.ONLY_NOT_WELCOMED to "Solo da accogliere (non ancora salutati)",
+                    WelcomedFilterOption.ONLY_NOT_WELCOMED to
+                        "Solo da accogliere (non ancora salutati)",
                     WelcomedFilterOption.ONLY_WELCOMED to "Solo già accolti"
                 ).forEach { (option, label) ->
                     Row(
@@ -82,7 +83,13 @@ fun WelcomedFilterDialog(
                         Text(
                             text = label,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (selectedOption == option) FontWeight.SemiBold else FontWeight.Normal
+                            fontWeight = if (selectedOption ==
+                                option
+                            ) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            }
                         )
                     }
                 }

@@ -10,14 +10,14 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import java.io.File
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
-import java.time.Duration
-import java.time.Instant
 
 class CacheSizeCalculatorTest {
 
@@ -134,7 +134,8 @@ class CacheSizeCalculatorTest {
         every { mockDatabase.query(sql) } returns cursor
     }
 
-    private fun createTempDir(prefix: String): File {
-        return File.createTempFile(prefix, null).apply { delete(); mkdirs() }
+    private fun createTempDir(prefix: String): File = File.createTempFile(prefix, null).apply {
+        delete()
+        mkdirs()
     }
 }

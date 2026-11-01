@@ -1,7 +1,9 @@
 package com.antoninofaro.welcometool.worker
 
 import android.content.Context
+import com.antoninofaro.welcometool.data.entity.UserEntity
 import com.antoninofaro.welcometool.data.model.OsmChangeset
+import com.antoninofaro.welcometool.data.model.OsmUser
 import com.antoninofaro.welcometool.data.model.Result
 import com.antoninofaro.welcometool.data.repository.AppSettings
 import com.antoninofaro.welcometool.data.repository.NotifiedUserStorage
@@ -55,7 +57,8 @@ class OsmSyncWorkerTest {
     private lateinit var welcomedUserStorage: WelcomedUserStorage
 
     @Mock
-    private lateinit var cacheSizeCalculator: com.antoninofaro.welcometool.data.cache.CacheSizeCalculator
+    private lateinit var cacheSizeCalculator:
+        com.antoninofaro.welcometool.data.cache.CacheSizeCalculator
 
     private lateinit var settingsFlow: MutableStateFlow<AppSettings>
 
@@ -170,7 +173,10 @@ class OsmSyncWorkerTest {
         doWorkSync()
 
         verify(notificationHelper, never()).createNotificationChannel()
-        verify(notificationHelper, never()).sendNewChangesetsNotification(any(), any(), any(), any())
+        verify(
+            notificationHelper,
+            never()
+        ).sendNewChangesetsNotification(any(), any(), any(), any())
     }
 
     @Test
@@ -206,6 +212,103 @@ class OsmSyncWorkerTest {
         verify(syncManager, never()).executePhaseA(any(), any(), any(), any(), any(), any())
     }
 
+    @Test
+    fun `novice-only changeset notifications skip established users`() = runTest {
+        settingsFlow.value = AppSettings(
+            lastKnownChangesetDate = "2026-06-10T00:00:00Z",
+            lastKnownChangesetId = 50L,
+            showNewChangesetNotifications = true,
+            notifyOnNoviceChangesetsOnly = true
+        )
+        val batch = listOf(cs(200, "2026-06-20T00:00:00Z", uid = 7L))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.Success(batch))
+        whenever(notifiedUserStorage.getAllNotifiedIds()).thenReturn(emptySet())
+        whenever(welcomedUserStorage.getAllWelcomedIds()).thenReturn(emptySet())
+        whenever(userDao.getUsersByIdsChunked(any()))
+            .thenReturn(listOf(userEntity(7L, isNewcomer = false)))
+
+        doWorkSync()
+
+        verify(notificationHelper, never())
+            .sendNewChangesetsNotification(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `first sighting notifies users missing from Room`() = runTest {
+        settingsFlow.value = AppSettings(
+            lastKnownChangesetId = 50L,
+            showNotifications = true,
+            notifyOnNewUserAreaActivity = false,
+            notifyOnFirstUserSighting = true
+        )
+        val batch = listOf(cs(200, "2026-06-20T00:00:00Z", uid = 7L))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.Success(batch))
+        whenever(notifiedUserStorage.getAllNotifiedIds()).thenReturn(emptySet())
+        whenever(welcomedUserStorage.getAllWelcomedIds()).thenReturn(emptySet())
+        whenever(userDao.getUsersByIdsChunked(any())).thenReturn(emptyList())
+        whenever(osmRepository.fetchUsersDetails(any()))
+            .thenReturn(Result.Success(listOf(osmUser(7L))))
+
+        doWorkSync()
+
+        verify(notificationHelper).sendFirstSightingNotification(any(), eq(0), eq(false))
+        verify(notificationHelper, never()).sendNewMapperNotification(any(), any(), any())
+    }
+
+    @Test
+    fun `mapper alerts stay off when the users master toggle is off`() = runTest {
+        settingsFlow.value = AppSettings(
+            lastKnownChangesetId = 50L,
+            showNotifications = false,
+            showNewChangesetNotifications = true,
+            notifyOnNoviceChangesetsOnly = true
+        )
+        val batch = listOf(cs(200, "2026-06-20T00:00:00Z", uid = 7L))
+        whenever(syncManager.executePhaseA(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.Success(batch))
+        whenever(notifiedUserStorage.getAllNotifiedIds()).thenReturn(emptySet())
+        whenever(welcomedUserStorage.getAllWelcomedIds()).thenReturn(emptySet())
+        whenever(userDao.getUsersByIdsChunked(any())).thenReturn(emptyList())
+        whenever(osmRepository.fetchUsersDetails(any()))
+            .thenReturn(Result.Success(listOf(newcomer(7L))))
+
+        doWorkSync()
+
+        verify(notificationHelper, never()).sendNewMapperNotification(any(), any(), any())
+    }
+
+    private fun userEntity(id: Long, isNewcomer: Boolean) = UserEntity(
+        id = id,
+        displayName = "user$id",
+        accountCreated = "2015-01-01T00:00:00Z",
+        description = null,
+        accountAge = 0L,
+        isNewcomer = isNewcomer,
+        isReturning = false,
+        isPowerUser = false,
+        totalEdits = 0,
+        firstChangesetDate = null,
+        lastActiveDate = null,
+        osmchaLikes = 0,
+        osmchaDislikes = 0
+    )
+
+    private fun osmUser(id: Long) = OsmUser(
+        id = id,
+        displayName = "user$id",
+        accountCreated = "2015-01-01T00:00:00Z"
+    )
+
+    private fun newcomer(id: Long) = OsmUser(
+        id = id,
+        displayName = "user$id",
+        accountCreated = java.time.Instant.now()
+            .minusSeconds(10L * 24 * 60 * 60)
+            .toString()
+    )
+
     private suspend fun doWorkSync(): androidx.work.ListenableWorker.Result {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication() as Context
         val worker = OsmSyncWorker(
@@ -223,6 +326,5 @@ class OsmSyncWorkerTest {
         return worker.doWork()
     }
 
-    private fun cs(id: Long, createdAt: String, uid: Long = 1L): OsmChangeset =
-        OsmChangeset(id = id, createdAt = createdAt, uid = uid, user = "user$uid")
+    private fun cs(id: Long, createdAt: String, uid: Long = 1L): OsmChangeset = OsmChangeset(id = id, createdAt = createdAt, uid = uid, user = "user$uid")
 }

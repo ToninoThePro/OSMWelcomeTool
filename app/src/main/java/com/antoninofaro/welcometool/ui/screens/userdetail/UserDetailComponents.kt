@@ -79,11 +79,7 @@ fun StatusCard(
 }
 
 @Composable
-fun ExternalLinkButton(
-    text: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
+fun ExternalLinkButton(text: String, icon: ImageVector, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier

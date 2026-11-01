@@ -92,12 +92,18 @@ fun SyncAndOsmchaSection(
                     label = { Text(stringResource(R.string.refresh_interval_label)) },
                     isError = interval?.let { it !in 15..120 } ?: (intervalText.isNotEmpty()),
                     supportingText = {
-                        Text(interval?.let {
-                            if (it in 15..120) stringResource(
-                                R.string.interval_minutes,
-                                it
-                            ) else stringResource(R.string.min_interval_hint)
-                        } ?: stringResource(R.string.min_interval_hint))
+                        Text(
+                            interval?.let {
+                                if (it in 15..120) {
+                                    stringResource(
+                                        R.string.interval_minutes,
+                                        it
+                                    )
+                                } else {
+                                    stringResource(R.string.min_interval_hint)
+                                }
+                            } ?: stringResource(R.string.min_interval_hint)
+                        )
                     }
                 )
             }
@@ -249,12 +255,18 @@ fun SyncAndOsmchaSection(
                 isError = autoRefreshDays?.let { it !in 1..30 }
                     ?: (autoRefreshDaysText.isNotEmpty()),
                 supportingText = {
-                    Text(autoRefreshDays?.let {
-                        if (it in 1..30) stringResource(
-                            R.string.osmcha_auto_days,
-                            it
-                        ) else stringResource(R.string.osmcha_range_hint)
-                    } ?: stringResource(R.string.osmcha_range_hint))
+                    Text(
+                        autoRefreshDays?.let {
+                            if (it in 1..30) {
+                                stringResource(
+                                    R.string.osmcha_auto_days,
+                                    it
+                                )
+                            } else {
+                                stringResource(R.string.osmcha_range_hint)
+                            }
+                        } ?: stringResource(R.string.osmcha_range_hint)
+                    )
                 }
             )
 

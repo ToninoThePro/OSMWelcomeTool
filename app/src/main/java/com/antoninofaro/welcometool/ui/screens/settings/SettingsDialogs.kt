@@ -50,10 +50,7 @@ import com.antoninofaro.welcometool.data.repository.normalizeOsmchaToken
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ClearNotifiedDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
+fun ClearNotifiedDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -84,10 +81,7 @@ fun ClearNotifiedDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResetSettingsDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
+fun ResetSettingsDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -120,10 +114,7 @@ fun ResetSettingsDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RemoveTokenDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
+fun RemoveTokenDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -156,10 +147,7 @@ fun RemoveTokenDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ClearCacheDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
+fun ClearCacheDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -192,10 +180,7 @@ fun ClearCacheDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OsmchaTokenDialog(
-    onDismiss: () -> Unit,
-    onSaveToken: (String) -> Unit
-) {
+fun OsmchaTokenDialog(onDismiss: () -> Unit, onSaveToken: (String) -> Unit) {
     var osmchaTokenInput by rememberSaveable { mutableStateOf("") }
     var showOsmchaToken by remember { mutableStateOf(false) }
     val normalizedTokenInput = remember(osmchaTokenInput) { normalizeOsmchaToken(osmchaTokenInput) }

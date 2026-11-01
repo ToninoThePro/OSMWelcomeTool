@@ -33,7 +33,9 @@ import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
 import java.util.Locale
 
 enum class DiffFilter {
-    ADDED, MODIFIED, DELETED
+    ADDED,
+    MODIFIED,
+    DELETED
 }
 
 fun formatElementName(el: ChangedElement): String {
@@ -70,10 +72,14 @@ fun DiffStatButton(
             shape = RoundedCornerShape(16.dp),
             color = if (isSelected) color else color.copy(alpha = 0.15f),
             contentColor = if (isSelected) contentColor else color,
-            border = if (isSelected) androidx.compose.foundation.BorderStroke(
-                2.dp,
-                color
-            ) else null,
+            border = if (isSelected) {
+                androidx.compose.foundation.BorderStroke(
+                    2.dp,
+                    color
+                )
+            } else {
+                null
+            },
             modifier = Modifier.size(64.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -210,9 +216,13 @@ fun ChangesetDetailScreenPreview() {
         val sampleElements = ChangedElementGroup(
             creates = listOf(
                 ChangedElement(
-                    "way", 101L, "create", mapOf(
+                    "way",
+                    101L,
+                    "create",
+                    mapOf(
                         "highway" +
-                                "" to "residential", "name" to "Via Roma"
+                            "" to "residential",
+                        "name" to "Via Roma"
                     )
                 ),
                 ChangedElement("node", 102L, "create", mapOf("amenity" to "bench"))

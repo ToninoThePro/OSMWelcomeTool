@@ -4,12 +4,12 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import java.util.UUID
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.UUID
 
 /**
  * Security tests for SecureTokenStorage
@@ -182,4 +182,3 @@ class SecureTokenStorageTest {
         assertThat(retrieved).isEqualTo(tokenWithSpaces)
     }
 }
-

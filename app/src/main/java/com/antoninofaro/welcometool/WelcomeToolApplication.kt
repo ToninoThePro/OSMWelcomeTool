@@ -7,11 +7,14 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.antoninofaro.welcometool.utils.NotificationHelper
 import dagger.hilt.android.HiltAndroidApp
-import timber.log.Timber
 import javax.inject.Inject
+import timber.log.Timber
 
 @HiltAndroidApp
-class WelcomeToolApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
+class WelcomeToolApplication :
+    Application(),
+    Configuration.Provider,
+    SingletonImageLoader.Factory {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
@@ -27,9 +30,7 @@ class WelcomeToolApplication : Application(), Configuration.Provider, SingletonI
             .setWorkerFactory(workerFactory)
             .build()
 
-    override fun newImageLoader(context: android.content.Context): ImageLoader {
-        return imageLoader
-    }
+    override fun newImageLoader(context: android.content.Context): ImageLoader = imageLoader
 
     override fun onCreate() {
         super.onCreate()

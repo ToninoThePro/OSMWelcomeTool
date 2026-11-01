@@ -50,13 +50,13 @@ fun isSuspectReason(reason: String): Boolean {
     if (r == "new mapper" || r.contains("user block")) return false
     if (r.contains("severity: low") || r.contains("intentional") || r == "resolved") return false
     return r.contains("critical") ||
-            r.contains("suspect") ||
-            r.contains("harmful") ||
-            r.contains("unresolved") ||
-            r.contains("vandal") ||
-            r.contains("illegal") ||
-            r.contains("mass modification") ||
-            r.contains("dwg")
+        r.contains("suspect") ||
+        r.contains("harmful") ||
+        r.contains("unresolved") ||
+        r.contains("vandal") ||
+        r.contains("illegal") ||
+        r.contains("mass modification") ||
+        r.contains("dwg")
 }
 
 /**
@@ -66,11 +66,7 @@ fun isSuspectReason(reason: String): Boolean {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChangesetCard(
-    uiModel: ChangesetUiModel,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ChangesetCard(uiModel: ChangesetUiModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val entity = uiModel.entity
     Card(
         modifier = modifier
@@ -172,21 +168,27 @@ fun ChangesetCard(
                     val hasDiffs = createCount > 0 || modifyCount > 0 || deleteCount > 0
 
                     if (hasDiffs) {
-                        if (createCount > 0) DiffBadge(
-                            text = "+$createCount",
-                            color = Color(0xFF436900),
-                            contentColor = Color.White
-                        )
-                        if (modifyCount > 0) DiffBadge(
-                            text = "~$modifyCount",
-                            color = Color(0xFF8A6500),
-                            contentColor = Color.White
-                        )
-                        if (deleteCount > 0) DiffBadge(
-                            text = "-$deleteCount",
-                            color = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
+                        if (createCount > 0) {
+                            DiffBadge(
+                                text = "+$createCount",
+                                color = Color(0xFF436900),
+                                contentColor = Color.White
+                            )
+                        }
+                        if (modifyCount > 0) {
+                            DiffBadge(
+                                text = "~$modifyCount",
+                                color = Color(0xFF8A6500),
+                                contentColor = Color.White
+                            )
+                        }
+                        if (deleteCount > 0) {
+                            DiffBadge(
+                                text = "-$deleteCount",
+                                color = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            )
+                        }
                     } else {
                         val totalChanges = if (entity.numChanges > 0) {
                             entity.numChanges
@@ -228,10 +230,11 @@ fun ChangesetCard(
                     }
 
                     val isReviewedGood = entity.osmchaHarmful == false
-                    val isSuspect = !isReviewedGood && (
-                        entity.osmchaHarmful == true ||
-                            uiModel.reasons.any { isSuspectReason(it) }
-                        )
+                    val isSuspect = !isReviewedGood &&
+                        (
+                            entity.osmchaHarmful == true ||
+                                uiModel.reasons.any { isSuspectReason(it) }
+                            )
 
                     if (isSuspect) {
                         Surface(
@@ -293,10 +296,7 @@ fun ChangesetCard(
 }
 
 @Composable
-fun PulsingLiveDot(
-    modifier: Modifier = Modifier,
-    color: Color = Color(0xFF00B0FF)
-) {
+fun PulsingLiveDot(modifier: Modifier = Modifier, color: Color = Color(0xFF00B0FF)) {
     val infiniteTransition = rememberInfiniteTransition(label = "LiveAuraTransition")
 
     val auraScale by infiniteTransition.animateFloat(

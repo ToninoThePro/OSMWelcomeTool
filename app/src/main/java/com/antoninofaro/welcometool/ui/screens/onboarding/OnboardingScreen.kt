@@ -54,16 +54,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.antoninofaro.welcometool.R
 import com.antoninofaro.welcometool.data.repository.MonitoringArea
-import com.antoninofaro.welcometool.ui.screens.settings.SettingsViewModel
 import com.antoninofaro.welcometool.ui.components.BBoxMiniMap
 import com.antoninofaro.welcometool.ui.components.fadingEdge
+import com.antoninofaro.welcometool.ui.screens.settings.SettingsViewModel
 import kotlinx.coroutines.launch
 
 @Composable
-fun OnboardingScreen(
-    viewModel: SettingsViewModel,
-    onFinish: () -> Unit
-) {
+fun OnboardingScreen(viewModel: SettingsViewModel, onFinish: () -> Unit) {
     var searchQuery by remember { mutableStateOf("") }
     val searchResults by viewModel.nominatimResults.collectAsState()
     val isSearching by viewModel.isSearchingAreas.collectAsState()
@@ -294,10 +291,11 @@ private fun AreaResultItem(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected)
+            containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer
-            else
+            } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
+            }
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -322,10 +320,11 @@ private fun AreaResultItem(
                     Text(
                         text = area.bbox,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected)
+                        color = if (isSelected) {
                             MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        else
+                        } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
                 if (isSelected) {

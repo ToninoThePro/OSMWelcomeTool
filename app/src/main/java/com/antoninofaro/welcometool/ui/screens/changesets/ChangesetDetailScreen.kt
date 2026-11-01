@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,13 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,20 +46,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.antoninofaro.welcometool.R
-import com.antoninofaro.welcometool.data.entity.ChangesetEntity
-import com.antoninofaro.welcometool.data.model.ChangedElement
 import com.antoninofaro.welcometool.data.model.ChangedElementGroup
 import com.antoninofaro.welcometool.data.model.ChangesetUiModel
-import com.antoninofaro.welcometool.ui.components.BBoxMiniMap
 import com.antoninofaro.welcometool.ui.components.PulsingLiveDot
 import com.antoninofaro.welcometool.ui.components.fadingEdge
-import com.antoninofaro.welcometool.ui.components.isSuspectReason
-import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
-import com.antoninofaro.welcometool.utils.formatRelativeTime
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable

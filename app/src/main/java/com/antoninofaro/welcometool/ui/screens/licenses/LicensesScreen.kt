@@ -51,10 +51,12 @@ fun LicensesScreen(onNavigateUp: () -> Unit) {
     val licenseNames = remember(libs) { libs.licenses.map { it.name }.sorted() }
 
     val filteredLibs = remember(libs, query, selectedLicenses) {
-        libs.copy(libraries = libs.libraries.filter { lib ->
-            (query.isEmpty() || lib.name.contains(query, ignoreCase = true)) &&
+        libs.copy(
+            libraries = libs.libraries.filter { lib ->
+                (query.isEmpty() || lib.name.contains(query, ignoreCase = true)) &&
                     (selectedLicenses.isEmpty() || lib.licenses.any { it.name in selectedLicenses })
-        })
+            }
+        )
     }
 
     Scaffold(
@@ -93,10 +95,11 @@ fun LicensesScreen(onNavigateUp: () -> Unit) {
                     FilterChip(
                         selected = license in selectedLicenses,
                         onClick = {
-                            selectedLicenses = if (license in selectedLicenses)
+                            selectedLicenses = if (license in selectedLicenses) {
                                 selectedLicenses - license
-                            else
+                            } else {
                                 selectedLicenses + license
+                            }
                         },
                         label = { Text(license, maxLines = 1) },
                         modifier = Modifier.padding(end = 4.dp)

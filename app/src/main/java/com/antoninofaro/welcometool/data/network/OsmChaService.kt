@@ -46,30 +46,19 @@ data class OsmChaDetailProperties(
 )
 
 @Serializable
-data class OsmChaReason(
-    val name: String
-)
+data class OsmChaReason(val name: String)
 
 @Serializable
-data class OsmChaTag(
-    val name: String
-)
+data class OsmChaTag(val name: String)
 
 @Serializable
-data class OsmChaResponse(
-    val count: Int,
-    val features: List<OsmChaFeature>
-)
+data class OsmChaResponse(val count: Int, val features: List<OsmChaFeature>)
 
 @Serializable
-data class OsmChaUserResponse(
-    val username: String
-)
+data class OsmChaUserResponse(val username: String)
 
 @Serializable
-data class OsmChaFeature(
-    val properties: OsmChaProperties
-)
+data class OsmChaFeature(val properties: OsmChaProperties)
 
 @Serializable
 data class OsmChaProperties(

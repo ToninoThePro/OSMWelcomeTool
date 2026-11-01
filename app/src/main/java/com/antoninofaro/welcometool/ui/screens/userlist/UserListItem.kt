@@ -25,15 +25,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.antoninofaro.welcometool.R
+import com.antoninofaro.welcometool.data.model.CountWrapper
 import com.antoninofaro.welcometool.data.model.OsmUser
 import com.antoninofaro.welcometool.domain.UserAnalysis
 import com.antoninofaro.welcometool.ui.components.ProfileAvatar
 import com.antoninofaro.welcometool.ui.theme.WelcomeToolTheme
 import com.antoninofaro.welcometool.utils.formatRelativeTime
-import androidx.compose.ui.tooling.preview.Preview
-import com.antoninofaro.welcometool.data.model.CountWrapper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -201,7 +201,7 @@ fun UserListItemPreview_Newcomer() {
                     roles = emptyList(),
                     changesets = CountWrapper(count = 5),
                     traces = null,
-                    blocks = null,
+                    blocks = null
                 ),
                 analysis = UserAnalysis(
                     isNewcomer = true,
@@ -239,7 +239,7 @@ fun UserListItemPreview_Returning() {
                     roles = emptyList(),
                     changesets = CountWrapper(count = 250),
                     traces = null,
-                    blocks = null,
+                    blocks = null
                 ),
                 analysis = UserAnalysis(
                     isNewcomer = false,
@@ -277,7 +277,7 @@ fun UserListItemPreview_PowerUser() {
                     roles = emptyList(),
                     changesets = CountWrapper(count = 5000),
                     traces = null,
-                    blocks = null,
+                    blocks = null
                 ),
                 analysis = UserAnalysis(
                     isNewcomer = false,
@@ -299,4 +299,3 @@ fun UserListItemPreview_PowerUser() {
         }
     }
 }
-

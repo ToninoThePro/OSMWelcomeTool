@@ -1,0 +1,37 @@
+build:
+  maxIssues: 0
+
+complexity:
+  active: true
+  ComplexCondition:
+    active: true
+  CyclomaticComplexMethod:
+    active: true
+  NestedBlockDepth:
+    active: true
+  LongMethod:
+    active: true
+    threshold: 120
+  LongParameterList:
+    active: false
+  TooManyFunctions:
+    active: false
+  LargeClass:
+    active: false
+
+style:
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: false
+  UnusedPrivateProperty:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  ForbiddenComment:
+    active: false
+
+naming:
+  FunctionNaming:
+    active: false
+

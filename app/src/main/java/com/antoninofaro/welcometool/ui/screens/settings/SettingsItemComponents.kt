@@ -123,11 +123,7 @@ fun SettingsToggleItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsInfoItem(
-    icon: ImageVector,
-    title: String,
-    description: String
-) {
+fun SettingsInfoItem(icon: ImageVector, title: String, description: String) {
     ListItem(
         leadingContent = {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
@@ -140,10 +136,7 @@ fun SettingsInfoItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchResultAreaItem(
-    area: MonitoringArea,
-    onAdd: () -> Unit
-) {
+fun SearchResultAreaItem(area: MonitoringArea, onAdd: () -> Unit) {
     ListItem(
         leadingContent = {
             Icon(

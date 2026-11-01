@@ -49,14 +49,14 @@ fun VerticalScrollbar(
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
             val totalItems = layoutInfo.totalItemsCount
-            
+
             if (totalItems == 0) {
                 0f
             } else {
                 val firstVisibleItemIndex = listState.firstVisibleItemIndex
                 val firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset
                 val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
-                
+
                 // Stima l'altezza media degli elementi basandosi sugli elementi visibili
                 val visibleItems = layoutInfo.visibleItemsInfo
                 val estimatedItemHeight = if (visibleItems.isNotEmpty()) {
@@ -64,16 +64,17 @@ fun VerticalScrollbar(
                 } else {
                     1f
                 }
-                
+
                 // Calcola lo scroll totale stimato in pixel
                 val estimatedTotalScroll = (totalItems * estimatedItemHeight) - viewportHeight
-                
+
                 if (estimatedTotalScroll <= 0) {
                     0f
                 } else {
                     // Calcola la posizione di scroll corrente in pixel
-                    val currentScrollPosition = (firstVisibleItemIndex * estimatedItemHeight) + firstVisibleItemScrollOffset
-                    
+                    val currentScrollPosition =
+                        (firstVisibleItemIndex * estimatedItemHeight) + firstVisibleItemScrollOffset
+
                     // Ritorna la percentuale di completamento dello scroll
                     (currentScrollPosition / estimatedTotalScroll).coerceIn(0f, 1f)
                 }
@@ -86,15 +87,24 @@ fun VerticalScrollbar(
             val layoutInfo = listState.layoutInfo
             val totalItems = layoutInfo.totalItemsCount
             val visibleItems = layoutInfo.visibleItemsInfo
-            
+
             if (totalItems == 0 || visibleItems.isEmpty()) {
                 1f
             } else {
                 val viewportHeight = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
                 val estimatedItemHeight = visibleItems.map { it.size }.average().toFloat()
                 val estimatedTotalHeight = totalItems * estimatedItemHeight
-                
-                if (estimatedTotalHeight <= 0f) 1f else (viewportHeight / estimatedTotalHeight).coerceIn(0f, 1f)
+
+                if (estimatedTotalHeight <=
+                    0f
+                ) {
+                    1f
+                } else {
+                    (viewportHeight / estimatedTotalHeight).coerceIn(
+                        0f,
+                        1f
+                    )
+                }
             }
         }
     }
@@ -106,7 +116,10 @@ fun VerticalScrollbar(
             .pointerInput(totalItemsCount) {
                 detectTapGestures { offset ->
                     val fraction = (offset.y / size.height).coerceIn(0f, 1f)
-                    val targetIndex = (fraction * (totalItemsCount - 1)).toInt().coerceIn(0, totalItemsCount - 1)
+                    val targetIndex = (fraction * (totalItemsCount - 1)).toInt().coerceIn(
+                        0,
+                        totalItemsCount - 1
+                    )
                     scope.launch {
                         listState.scrollToItem(targetIndex)
                     }
@@ -115,7 +128,10 @@ fun VerticalScrollbar(
             .pointerInput(totalItemsCount) {
                 detectDragGestures { change, _ ->
                     val fraction = (change.position.y / size.height).coerceIn(0f, 1f)
-                    val targetIndex = (fraction * (totalItemsCount - 1)).toInt().coerceIn(0, totalItemsCount - 1)
+                    val targetIndex = (fraction * (totalItemsCount - 1)).toInt().coerceIn(
+                        0,
+                        totalItemsCount - 1
+                    )
                     scope.launch {
                         listState.scrollToItem(targetIndex)
                     }

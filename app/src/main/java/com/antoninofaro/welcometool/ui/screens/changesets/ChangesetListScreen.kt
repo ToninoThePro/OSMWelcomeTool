@@ -103,22 +103,27 @@ fun ChangesetListScreen(
         if (uiState.isSearchingById) return@LaunchedEffect
 
         when {
-            rawTerm.startsWith("#") && rawTerm.drop(1)
-                .all { it.isDigit() } && rawTerm.length > 1 -> {
+            rawTerm.startsWith("#") &&
+                rawTerm.drop(1)
+                    .all { it.isDigit() } &&
+                rawTerm.length > 1 -> {
                 val id = rawTerm.drop(1).toLongOrNull()
                 if (id != null) viewModel.searchChangesetById(id) {}
             }
 
-            rawTerm.startsWith("id:", ignoreCase = true) && rawTerm.substring(3)
-                .all { it.isDigit() } && rawTerm.length > 3 -> {
+            rawTerm.startsWith("id:", ignoreCase = true) &&
+                rawTerm.substring(3)
+                    .all { it.isDigit() } &&
+                rawTerm.length > 3 -> {
                 val id = rawTerm.substring(3).toLongOrNull()
                 if (id != null) viewModel.searchChangesetById(id) {}
             }
 
-            rawTerm.startsWith("uid:", ignoreCase = true) || rawTerm.startsWith(
-                "idu:",
-                ignoreCase = true
-            ) -> {
+            rawTerm.startsWith("uid:", ignoreCase = true) ||
+                rawTerm.startsWith(
+                    "idu:",
+                    ignoreCase = true
+                ) -> {
                 val digits = rawTerm.substring(4)
                 if (digits.all { it.isDigit() } && digits.isNotEmpty()) {
                     val uid = digits.toLongOrNull()
@@ -217,7 +222,6 @@ fun ChangesetListScreen(
                 .padding(paddingValues)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-
                 AnimatedVisibility(
                     visible = !uiState.isOnline,
                     enter = expandVertically() + fadeIn(),
@@ -382,7 +386,9 @@ fun ChangesetListScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                            } else null
+                            } else {
+                                null
+                            }
                         )
                     }
 
@@ -413,10 +419,20 @@ fun ChangesetListScreen(
                     if (uiState.filterHasComments) activeAdvancedCount++
                     if (uiState.isOsmchaEnabled) {
                         if (uiState.filterAnomalies) activeAdvancedCount++
-                        if (uiState.osmchaReviewFilter != OsmchaReviewFilterOption.ALL) activeAdvancedCount++
+                        if (uiState.osmchaReviewFilter !=
+                            OsmchaReviewFilterOption.ALL
+                        ) {
+                            activeAdvancedCount++
+                        }
                     }
 
-                    val advancedLabel = if (activeAdvancedCount == 0) "Filtri" else "Filtri ($activeAdvancedCount)"
+                    val advancedLabel = if (activeAdvancedCount ==
+                        0
+                    ) {
+                        "Filtri"
+                    } else {
+                        "Filtri ($activeAdvancedCount)"
+                    }
                     FilterChip(
                         selected = activeAdvancedCount > 0,
                         onClick = { showAdvancedFiltersDialog = true },
@@ -508,14 +524,20 @@ fun ChangesetListScreen(
                                                     }
                                                 ) {
                                                     Text(
-                                                        stringResource(R.string.changesets_load_more)
+                                                        stringResource(
+                                                            R.string.changesets_load_more
+                                                        )
                                                     )
                                                 }
                                             } else {
-                                                val isSearchingByNumber = uiState.searchTerm.all { it.isDigit() } && uiState.searchTerm.isNotEmpty()
+                                                val isSearchingByNumber =
+                                                    uiState.searchTerm.all { it.isDigit() } &&
+                                                        uiState.searchTerm.isNotEmpty()
                                                 if (!isSearchingByNumber) {
                                                     androidx.compose.material3.Button(
-                                                        onClick = { viewModel.loadMoreFromNetwork() }
+                                                        onClick = {
+                                                            viewModel.loadMoreFromNetwork()
+                                                        }
                                                     ) {
                                                         Text(
                                                             stringResource(

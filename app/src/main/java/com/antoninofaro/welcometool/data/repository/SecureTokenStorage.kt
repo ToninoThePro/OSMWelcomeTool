@@ -8,10 +8,10 @@ import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
-import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import timber.log.Timber
 
 @Singleton
 class SecureTokenStorage @Inject constructor(
@@ -29,25 +29,25 @@ class SecureTokenStorage @Inject constructor(
     private var encryptedPrefs: SharedPreferences = buildEncryptedPrefs()
     private var isUsingFallback: Boolean = false
 
-    private fun buildEncryptedPrefs(): SharedPreferences {
-        return try {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            EncryptedSharedPreferences.create(
-                context, FILE_NAME, masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        } catch (e: Exception) {
-            Timber.e(
-                e,
-                "EncryptedSharedPreferences critical failure! Falling back to volatile " +
-                    "in-memory store. Tokens will not persist across app restarts."
-            )
-            isUsingFallback = true
-            inMemoryPrefs
-        }
+    private fun buildEncryptedPrefs(): SharedPreferences = try {
+        val masterKey = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        EncryptedSharedPreferences.create(
+            context,
+            FILE_NAME,
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    } catch (e: Exception) {
+        Timber.e(
+            e,
+            "EncryptedSharedPreferences critical failure! Falling back to volatile " +
+                "in-memory store. Tokens will not persist across app restarts."
+        )
+        isUsingFallback = true
+        inMemoryPrefs
     }
 
     fun isUsingFallback(): Boolean = isUsingFallback
@@ -57,15 +57,13 @@ class SecureTokenStorage @Inject constructor(
         encryptedPrefs.edit { putString(KEY_OSMCHA_TOKEN, token) }
     }
 
-    fun getOsmchaToken(): String {
-        return try {
-            val stored = encryptedPrefs.getString(KEY_OSMCHA_TOKEN, "") ?: ""
-            Timber.d("SecureTokenStorage: retrieved token (len=%d)", stored.length)
-            stored
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to retrieve OSMCha token")
-            ""
-        }
+    fun getOsmchaToken(): String = try {
+        val stored = encryptedPrefs.getString(KEY_OSMCHA_TOKEN, "") ?: ""
+        Timber.d("SecureTokenStorage: retrieved token (len=%d)", stored.length)
+        stored
+    } catch (e: Exception) {
+        Timber.e(e, "Failed to retrieve OSMCha token")
+        ""
     }
 
     fun clearOsmchaToken() {
@@ -101,11 +99,13 @@ private val inMemoryPrefs = object : SharedPreferences {
         override fun remove(k: String?) = apply { if (k != null) temp[k] = null }
         override fun clear() = apply { temp.clear() }
         override fun commit(): Boolean {
-            apply(); return true
+            apply()
+            return true
         }
 
         override fun apply() {
-            map.putAll(temp); temp.clear()
+            map.putAll(temp)
+            temp.clear()
         }
 
         override fun putBoolean(k: String?, v: Boolean) = this

@@ -99,7 +99,6 @@ fun AppNavigation(
     }
 
     NavHost(navController = navController, startDestination = startDestination) {
-
         composable<OnboardingRoute> {
             OnboardingScreen(
                 viewModel = settingsViewModel,
@@ -278,7 +277,9 @@ fun AppNavigation(
                 viewModel = settingsViewModel,
                 onNavigateUp = { navController.navigateUp() },
                 onNavigateToLicenses = { navController.navigate(LicensesRoute) },
-                onNavigateToNotificationSettings = { navController.navigate(NotificationSettingsRoute) }
+                onNavigateToNotificationSettings = {
+                    navController.navigate(NotificationSettingsRoute)
+                }
             )
         }
 

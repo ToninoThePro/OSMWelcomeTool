@@ -2,11 +2,11 @@ package com.antoninofaro.welcometool.domain
 
 import com.antoninofaro.welcometool.data.model.CountWrapper
 import com.antoninofaro.welcometool.data.model.OsmUser
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class UserAnalyzerTest {
 
@@ -14,18 +14,16 @@ class UserAnalyzerTest {
         timeZone = TimeZone.getTimeZone("UTC")
     }
 
-    private fun createMockUser(accountCreated: String, totalEdits: Int): OsmUser {
-        return OsmUser(
-            id = 1L,
-            displayName = "Test User",
-            accountCreated = accountCreated,
-            description = null,
-            img = null,
-            roles = null,
-            changesets = CountWrapper(totalEdits),
-            traces = null
-        )
-    }
+    private fun createMockUser(accountCreated: String, totalEdits: Int): OsmUser = OsmUser(
+        id = 1L,
+        displayName = "Test User",
+        accountCreated = accountCreated,
+        description = null,
+        img = null,
+        roles = null,
+        changesets = CountWrapper(totalEdits),
+        traces = null
+    )
 
     @Test
     fun `isReturning should be true when there is a recent gap greater than 365 days`() {
@@ -55,7 +53,12 @@ class UserAnalyzerTest {
             numChanges = 10, commentsCount = 0, tags = emptyMap()
         )
 
-        val analysis = UserAnalyzer.analyze(user, listOf(recentChangeset, oldChangeset), recentChangeset, now = now)
+        val analysis = UserAnalyzer.analyze(
+            user,
+            listOf(recentChangeset, oldChangeset),
+            recentChangeset,
+            now = now
+        )
 
         assertEquals(true, analysis.isReturning)
     }

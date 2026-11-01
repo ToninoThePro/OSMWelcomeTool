@@ -2,6 +2,7 @@ package com.antoninofaro.welcometool.domain
 
 import com.antoninofaro.welcometool.data.entity.AreaSyncStateEntity
 import com.antoninofaro.welcometool.data.entity.ChangesetEntity
+import com.antoninofaro.welcometool.data.local.dao.AreaSyncStateDao
 import com.antoninofaro.welcometool.data.local.dao.ChangesetDao
 import com.antoninofaro.welcometool.data.model.OsmChangeset
 import com.antoninofaro.welcometool.data.model.Result
@@ -9,6 +10,7 @@ import com.antoninofaro.welcometool.data.repository.AppSettings
 import com.antoninofaro.welcometool.data.repository.OsmRepository
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
 import com.google.common.truth.Truth.assertThat
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -26,9 +28,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
-import java.time.Instant
-
-import com.antoninofaro.welcometool.data.local.dao.AreaSyncStateDao
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -64,22 +63,20 @@ class ChangesetSyncManagerTest {
         )
     }
 
-    private fun createChangeset(id: Long, createdAt: String, open: Boolean = false): OsmChangeset {
-        return OsmChangeset(
-            id = id,
-            createdAt = createdAt,
-            closedAt = if (open) null else createdAt,
-            open = open,
-            user = "User_$id",
-            uid = id,
-            minLat = 37.5,
-            minLon = 15.0,
-            maxLat = 37.6,
-            maxLon = 15.1,
-            numChanges = 5,
-            commentsCount = 0
-        )
-    }
+    private fun createChangeset(id: Long, createdAt: String, open: Boolean = false): OsmChangeset = OsmChangeset(
+        id = id,
+        createdAt = createdAt,
+        closedAt = if (open) null else createdAt,
+        open = open,
+        user = "User_$id",
+        uid = id,
+        minLat = 37.5,
+        minLon = 15.0,
+        maxLat = 37.6,
+        maxLon = 15.1,
+        numChanges = 5,
+        commentsCount = 0
+    )
 
     @Test
     fun `Phase A pagination fetches 100 + 100 + 37 results successfully`() = runTest {
@@ -269,24 +266,22 @@ class ChangesetSyncManagerTest {
         assertThat(userBboxParam).isNotNull()
     }
 
-    private fun openEntity(id: Long, createdAtMs: Long, lastUpdated: Long): ChangesetEntity {
-        return ChangesetEntity(
-            id = id,
-            bbox = "15.0,37.5,15.1,37.6",
-            createdAt = Instant.ofEpochMilli(createdAtMs).toString(),
-            closedAt = null,
-            open = true,
-            user = "User_$id",
-            uid = id,
-            minLat = 37.5,
-            minLon = 15.0,
-            maxLat = 37.6,
-            maxLon = 15.1,
-            numChanges = 5,
-            commentsCount = 0,
-            tagsJson = null,
-            stopTracking = false,
-            lastUpdated = lastUpdated
-        )
-    }
+    private fun openEntity(id: Long, createdAtMs: Long, lastUpdated: Long): ChangesetEntity = ChangesetEntity(
+        id = id,
+        bbox = "15.0,37.5,15.1,37.6",
+        createdAt = Instant.ofEpochMilli(createdAtMs).toString(),
+        closedAt = null,
+        open = true,
+        user = "User_$id",
+        uid = id,
+        minLat = 37.5,
+        minLon = 15.0,
+        maxLat = 37.6,
+        maxLon = 15.1,
+        numChanges = 5,
+        commentsCount = 0,
+        tagsJson = null,
+        stopTracking = false,
+        lastUpdated = lastUpdated
+    )
 }

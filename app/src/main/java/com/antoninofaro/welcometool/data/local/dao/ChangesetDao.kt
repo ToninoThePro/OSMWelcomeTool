@@ -184,7 +184,7 @@ abstract class ChangesetDao {
 
     @Query(
         """
-        SELECT tagsJson FROM changesets 
+        SELECT DISTINCT tagsJson FROM changesets 
         WHERE tagsJson IS NOT NULL AND tagsJson LIKE '%"created_by"%'
         """
     )

@@ -15,6 +15,7 @@ import com.antoninofaro.welcometool.utils.ConnectivityObserver
 import com.antoninofaro.welcometool.utils.Constants
 import com.antoninofaro.welcometool.utils.intersectsBBox
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import timber.log.Timber
-import javax.inject.Inject
 
 @HiltViewModel
 class ChangesetsViewModel @Inject constructor(
@@ -43,7 +43,8 @@ class ChangesetsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             settingsRepository.settingsFlow.collect { settings ->
-                val isOsmchaEnabled = settings.osmchaToken.isNotBlank() && settings.fetchChangesetDetailsFromOsmcha
+                val isOsmchaEnabled =
+                    settings.osmchaToken.isNotBlank() && settings.fetchChangesetDetailsFromOsmcha
                 val hasBBoxChanged = _uiState.value.selectedBBox != settings.defaultBBox ||
                     _uiState.value.selectedAreaName != settings.defaultAreaName
                 _uiState.value = _uiState.value.copy(
@@ -148,7 +149,12 @@ class ChangesetsViewModel @Inject constructor(
 
     fun loadLocalChangesets(reset: Boolean = false, syncDiffs: Boolean = false) {
         if (reset) {
-            _uiState.value = _uiState.value.copy(isLoading = true, hasReachedEnd = false, errorMessage = null)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                hasReachedEnd = false,
+                dbOffset = 0,
+                errorMessage = null
+            )
         } else {
             val isBlocked = _uiState.value.isPaging || _uiState.value.isLoading
             if (isBlocked) return
@@ -173,38 +179,49 @@ class ChangesetsViewModel @Inject constructor(
             }
             val isUserFilterActive = userFilter.isNotEmpty() || uidFilter > 0L
             val includeOutside = isUserFilterActive && _uiState.value.includeOutsideBBox
-            val offset = if (reset) 0 else _uiState.value.changesets.size
-
-            val settings = settingsRepository.settingsFlow.first()
-            val excludedEditors = settings.filterEditorQuery.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
             val selectedEditors = _uiState.value.selectedEditors.map { it.lowercase() }
 
-            val entities = changesetDao.getChangesetsForBBoxFiltered(
-                bbox = bbox,
-                ignoreBBox = includeOutside,
-                userFilter = userFilter,
-                uidFilter = uidFilter,
-                searchTerm = term,
-                filterReviewRequested = reviewReq,
-                filterAnomalies = anomalies,
-                filterOnlyOpen = onlyOpen,
-                filterHasComments = hasComments,
-                filterOsmchaReviewMode = reviewModeInt,
-                limit = PAGE_SIZE,
-                offset = offset
-            ).let { list ->
-                val bboxFiltered = if (includeOutside) list else list.filter { it.intersectsBBox(bbox) }
-                bboxFiltered.filter { entity ->
-                    val tags = entity.tagsJson?.lowercase() ?: ""
-                    if (excludedEditors.isNotEmpty() && excludedEditors.any { tags.contains(it) }) {
-                        return@filter false
+            var currentOffset = if (reset) 0 else _uiState.value.dbOffset
+            var dbEntities: List<ChangesetEntity>
+            var entities: List<ChangesetEntity>
+            var hasReachedEnd = false
+
+            do {
+                dbEntities = changesetDao.getChangesetsForBBoxFiltered(
+                    bbox = bbox,
+                    ignoreBBox = includeOutside,
+                    userFilter = userFilter,
+                    uidFilter = uidFilter,
+                    searchTerm = term,
+                    filterReviewRequested = reviewReq,
+                    filterAnomalies = anomalies,
+                    filterOnlyOpen = onlyOpen,
+                    filterHasComments = hasComments,
+                    filterOsmchaReviewMode = reviewModeInt,
+                    limit = PAGE_SIZE,
+                    offset = currentOffset
+                )
+
+                entities = dbEntities.let { list ->
+                    val bboxFiltered = if (includeOutside) {
+                        list
+                    } else {
+                        list.filter { it.intersectsBBox(bbox) }
                     }
-                    if (selectedEditors.isNotEmpty() && !selectedEditors.any { tags.contains(it) }) {
-                        return@filter false
+                    bboxFiltered.filter { entity ->
+                        val tags = entity.tagsJson?.lowercase() ?: ""
+                        if (selectedEditors.isNotEmpty() &&
+                            selectedEditors.none { tags.contains(it) }
+                        ) {
+                            return@filter false
+                        }
+                        true
                     }
-                    true
                 }
-            }
+
+                currentOffset += dbEntities.size
+                hasReachedEnd = dbEntities.size < PAGE_SIZE
+            } while (entities.isEmpty() && !hasReachedEnd)
 
             val newUiModels = entities.map { it.toUiModel(_uiState.value.isOnline) }
             val currentList = if (reset) emptyList() else _uiState.value.changesets
@@ -215,7 +232,8 @@ class ChangesetsViewModel @Inject constructor(
                 changesets = updatedList,
                 isLoading = false,
                 isPaging = false,
-                hasReachedEnd = entities.size < PAGE_SIZE
+                hasReachedEnd = hasReachedEnd,
+                dbOffset = currentOffset
             )
 
             if (reset && syncDiffs) {
@@ -242,10 +260,11 @@ class ChangesetsViewModel @Inject constructor(
     private fun syncFirst10ChangesetDiffs(entities: List<ChangesetEntity>) {
         val now = System.currentTimeMillis()
         val toRefresh = entities.take(10).filter { entity ->
-            entity.numChanges > 0 && (
-                !entity.isOsmchaChecked ||
-                    (entity.open && now - entity.lastUpdated > DIFF_SYNC_MIN_INTERVAL_MS)
-                )
+            entity.numChanges > 0 &&
+                (
+                    !entity.isOsmchaChecked ||
+                        (entity.open && now - entity.lastUpdated > DIFF_SYNC_MIN_INTERVAL_MS)
+                    )
         }
 
         Timber.d(
@@ -286,21 +305,34 @@ class ChangesetsViewModel @Inject constructor(
                                     !it.equals(
                                         "New mapper",
                                         ignoreCase = true
-                                    ) && !it.contains("user block", ignoreCase = true)
+                                    ) &&
+                                        !it.contains("user block", ignoreCase = true)
                                 }
                                 .distinct()
                         val reasonsJson = if (reasonsAndTags.isNotEmpty()) {
                             Json.encodeToString(reasonsAndTags)
-                        } else null
+                        } else {
+                            null
+                        }
                         val isSuspect =
-                            props.harmful == true || (props.harmful != false && reasonsAndTags.any {
-                                isSuspectReason(it)
-                            })
+                            props.harmful == true ||
+                                (
+                                    props.harmful != false &&
+                                        reasonsAndTags.any {
+                                            isSuspectReason(it)
+                                        }
+                                    )
 
                         Timber.d(
                             "OSMCha changeset %d detail: creates=%d, modifies=%d, " +
                                 "deletes=%d, isSuspect=%b, checkUser=%s, tags/reasons=%s",
-                            entity.id, c, m, d, isSuspect, props.checkUser, reasonsAndTags
+                            entity.id,
+                            c,
+                            m,
+                            d,
+                            isSuspect,
+                            props.checkUser,
+                            reasonsAndTags
                         )
 
                         changesetDao.updateOsmchaDetails(
@@ -312,7 +344,7 @@ class ChangesetsViewModel @Inject constructor(
                             checkUser = props.checkUser,
                             createCount = c,
                             modifyCount = m,
-                            deleteCount = d,
+                            deleteCount = d
                         )
                         updateChangesetInStateFromDb(entity.id)
                         updated = true
@@ -387,7 +419,8 @@ class ChangesetsViewModel @Inject constructor(
     }
 
     fun updateSearchTerm(term: String) {
-        val currentUidFilter = if (term.startsWith("uid:", ignoreCase = true) || term.startsWith(
+        val currentUidFilter = if (term.startsWith("uid:", ignoreCase = true) ||
+            term.startsWith(
                 "idu:",
                 ignoreCase = true
             )
@@ -415,8 +448,12 @@ class ChangesetsViewModel @Inject constructor(
             val result =
                 osmRepository.fetchUserChangesets(userId = uid, bbox = bboxParam, limit = 100)
             if (result is Result.Success) {
-                val matching = if (bboxParam == null) result.data else result.data.filter {
-                    it.intersectsBBox(bbox)
+                val matching = if (bboxParam == null) {
+                    result.data
+                } else {
+                    result.data.filter {
+                        it.intersectsBBox(bbox)
+                    }
                 }
                 val entities = matching.map { it.toEntity(bbox) }
                 changesetDao.insertOrUpdateChangesets(entities)
@@ -563,10 +600,7 @@ class ChangesetsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun refreshOsmchaDetailsInternal(
-        changesetId: Long,
-        forceRefresh: Boolean
-    ) {
+    private suspend fun refreshOsmchaDetailsInternal(changesetId: Long, forceRefresh: Boolean) {
         val result =
             osmChaRepository.getChangesetDetail(changesetId, forceRefresh = forceRefresh)
         val detail = result.getOrNull()
@@ -577,21 +611,31 @@ class ChangesetsViewModel @Inject constructor(
                     !it.equals(
                         "New mapper",
                         ignoreCase = true
-                    ) && !it.contains("user block", ignoreCase = true)
+                    ) &&
+                        !it.contains("user block", ignoreCase = true)
                 }
                 .distinct()
             val reasonsJson = if (reasonsAndTags.isNotEmpty()) {
                 Json.encodeToString(reasonsAndTags)
-            } else null
+            } else {
+                null
+            }
 
             val isSuspect =
-                props.harmful == true || (props.harmful != false && reasonsAndTags.any {
-                    com.antoninofaro.welcometool.ui.components.isSuspectReason(it)
-                })
+                props.harmful == true ||
+                    (
+                        props.harmful != false &&
+                            reasonsAndTags.any {
+                                isSuspectReason(it)
+                            }
+                        )
 
-            timber.log.Timber.d(
+            Timber.d(
                 "OSMCha changeset %d refreshed: isSuspect=%b, checkUser=%s, tags/reasons=%s",
-                changesetId, isSuspect, props.checkUser, reasonsAndTags
+                changesetId,
+                isSuspect,
+                props.checkUser,
+                reasonsAndTags
             )
 
             changesetDao.updateOsmchaDetails(
@@ -603,12 +647,12 @@ class ChangesetsViewModel @Inject constructor(
                 checkUser = props.checkUser,
                 createCount = props.create,
                 modifyCount = props.modify,
-                deleteCount = props.delete,
+                deleteCount = props.delete
             )
 
             updateChangesetInStateFromDb(changesetId)
         } else {
-            timber.log.Timber.w(
+            Timber.w(
                 "OSMCha changeset %d detail request failed or empty",
                 changesetId
             )
@@ -646,7 +690,9 @@ class ChangesetsViewModel @Inject constructor(
     private fun OsmChangeset.toEntity(bbox: String): ChangesetEntity {
         val tagsJson = if (!tags.isNullOrEmpty()) {
             Json.encodeToString(tags)
-        } else null
+        } else {
+            null
+        }
         return ChangesetEntity(
             id = id,
             bbox = bbox,
@@ -671,7 +717,9 @@ class ChangesetsViewModel @Inject constructor(
         val reasonsList = try {
             if (!osmchaReasonsJson.isNullOrBlank()) {
                 Json.decodeFromString<List<String>>(osmchaReasonsJson)
-            } else emptyList()
+            } else {
+                emptyList()
+            }
         } catch (_: Exception) {
             emptyList()
         }

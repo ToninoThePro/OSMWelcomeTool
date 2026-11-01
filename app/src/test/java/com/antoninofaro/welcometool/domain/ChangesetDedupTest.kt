@@ -21,16 +21,16 @@ class ChangesetDedupTest {
             cs(id = 2, uid = 1, createdAt = "2026-06-20T10:00:00Z"),
             cs(id = 1, uid = 1, createdAt = "2026-06-20T09:00:00Z"), // oldest for uid 1
             cs(id = 5, uid = 2, createdAt = "2026-06-20T10:30:00Z"), // newest for uid 2
-            cs(id = 4, uid = 2, createdAt = "2026-06-20T08:00:00Z"), // oldest for uid 2
+            cs(id = 4, uid = 2, createdAt = "2026-06-20T08:00:00Z") // oldest for uid 2
         )
 
         // BUG: associateBy without reversed keeps the OLDEST
         val bug = changesets.associateBy { it.uid }
-        assertEquals(1L, bug[1]?.id)  // keeps oldest (id=1) — WRONG
+        assertEquals(1L, bug[1]?.id) // keeps oldest (id=1) — WRONG
 
         // FIX: reversed first keeps the NEWEST
         val fix = changesets.reversed().associateBy { it.uid }
-        assertEquals(3L, fix[1]?.id)  // keeps newest (id=3) — CORRECT
-        assertEquals(5L, fix[2]?.id)  // keeps newest (id=5) — CORRECT
+        assertEquals(3L, fix[1]?.id) // keeps newest (id=3) — CORRECT
+        assertEquals(5L, fix[2]?.id) // keeps newest (id=5) — CORRECT
     }
 }

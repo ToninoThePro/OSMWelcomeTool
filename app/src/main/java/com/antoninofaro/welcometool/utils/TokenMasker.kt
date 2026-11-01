@@ -17,17 +17,16 @@ object TokenMasker {
     /**
      * Redacts the Authorization header value if it contains a token.
      */
-    fun redactHeader(name: String, value: String): String {
-        return if (name.equals("Authorization", ignoreCase = true) && value.startsWith(
-                "Token ",
-                ignoreCase = true
-            )
-        ) {
-            val prefixEnd = "Token ".length
-            val token = value.substring(prefixEnd).trim()
-            "Token ${mask(token)}"
-        } else {
-            value
-        }
+    fun redactHeader(name: String, value: String): String = if (name.equals("Authorization", ignoreCase = true) &&
+        value.startsWith(
+            "Token ",
+            ignoreCase = true
+        )
+    ) {
+        val prefixEnd = "Token ".length
+        val token = value.substring(prefixEnd).trim()
+        "Token ${mask(token)}"
+    } else {
+        value
     }
 }

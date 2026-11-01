@@ -1,16 +1,13 @@
 package com.antoninofaro.welcometool.data.network.interceptor
 
-import okhttp3.Interceptor
-import okhttp3.Response
-import timber.log.Timber
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import okhttp3.Interceptor
+import okhttp3.Response
+import timber.log.Timber
 
-class RateLimitException(
-    val retryAfterSeconds: Long,
-    message: String
-) : Exception(message)
+class RateLimitException(val retryAfterSeconds: Long, message: String) : Exception(message)
 
 class RateLimitInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {

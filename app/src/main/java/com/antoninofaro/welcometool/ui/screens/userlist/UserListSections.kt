@@ -38,9 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.antoninofaro.welcometool.R
 import com.antoninofaro.welcometool.utils.formatRelativeTime
@@ -142,12 +140,14 @@ internal fun UserListSearchBarAndFilters(
 
             val categoryLabel = when {
                 categoriesCount == 0 -> "Categoria"
+
                 categoriesCount == 1 -> when {
                     uiState.filterIsNewcomer -> stringResource(R.string.novices)
                     uiState.filterIsRegular -> "Regolari"
                     uiState.filterIsReturning -> stringResource(R.string.returning_filter)
                     else -> stringResource(R.string.power_users)
                 }
+
                 else -> "Categoria ($categoriesCount)"
             }
 
@@ -186,7 +186,8 @@ internal fun UserListSearchBarAndFilters(
         if (uiState.lastSyncTimestamp > 0L) {
             Text(
                 text = stringResource(
-                    R.string.data_freshness_label, formatRelativeTime(
+                    R.string.data_freshness_label,
+                    formatRelativeTime(
                         uiState.lastSyncTimestamp,
                         stringResource(R.string.time_now),
                         stringResource(R.string.time_minutes_ago),
@@ -248,8 +249,7 @@ internal fun UserListEmptyOrErrorState(
                     modifier = Modifier.padding(24.dp)
                 ) {
                     Text(
-                        text = uiState.errorMessage
-                            ?: stringResource(R.string.search_error_fallback),
+                        text = uiState.errorMessage,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error
                     )

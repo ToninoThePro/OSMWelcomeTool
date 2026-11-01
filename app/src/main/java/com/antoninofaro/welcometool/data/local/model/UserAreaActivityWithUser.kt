@@ -10,4 +10,3 @@ data class UserAreaActivityWithUser(
     val lastChangesetId: Long,
     val areaLastUpdated: Long
 )
-

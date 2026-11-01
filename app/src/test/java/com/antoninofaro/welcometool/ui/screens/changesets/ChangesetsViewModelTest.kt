@@ -98,26 +98,25 @@ class ChangesetsViewModelTest {
     }
 
     @Test
-    fun `updateUserFilter sets filter and resets includeOutsideBBox if user filter removed`() =
-        runTest {
-            // Given user filter active
-            viewModel.updateUserFilter("Mario")
-            advanceUntilIdle()
+    fun `updateUserFilter sets filter and resets includeOutsideBBox if user filter removed`() = runTest {
+        // Given user filter active
+        viewModel.updateUserFilter("Mario")
+        advanceUntilIdle()
 
-            assertThat(viewModel.uiState.value.userFilter).isEqualTo("Mario")
+        assertThat(viewModel.uiState.value.userFilter).isEqualTo("Mario")
 
-            // Toggle include outside bbox
-            viewModel.toggleIncludeOutsideBBox()
-            advanceUntilIdle()
-            assertThat(viewModel.uiState.value.includeOutsideBBox).isTrue()
+        // Toggle include outside bbox
+        viewModel.toggleIncludeOutsideBBox()
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.includeOutsideBBox).isTrue()
 
-            // Clear user filter
-            viewModel.updateUserFilter(null)
-            advanceUntilIdle()
+        // Clear user filter
+        viewModel.updateUserFilter(null)
+        advanceUntilIdle()
 
-            assertThat(viewModel.uiState.value.userFilter).isEmpty()
-            assertThat(viewModel.uiState.value.includeOutsideBBox).isFalse()
-        }
+        assertThat(viewModel.uiState.value.userFilter).isEmpty()
+        assertThat(viewModel.uiState.value.includeOutsideBBox).isFalse()
+    }
 
     @Test
     fun `loadMoreFromNetwork targets user when userFilter is active`() = runTest {
@@ -314,24 +313,22 @@ class ChangesetsViewModelTest {
         verify(osmRepository, never()).fetchChangesetDownload(any())
     }
 
-    private fun createChangesetEntity(id: Long, createdAt: String): ChangesetEntity {
-        return ChangesetEntity(
-            id = id,
-            bbox = "10.0,40.0,11.0,41.0",
-            createdAt = createdAt,
-            closedAt = createdAt,
-            open = false,
-            user = "Mario",
-            uid = 7L,
-            minLat = 40.0,
-            minLon = 10.0,
-            maxLat = 41.0,
-            maxLon = 11.0,
-            numChanges = 3,
-            commentsCount = 0,
-            tagsJson = null
-        )
-    }
+    private fun createChangesetEntity(id: Long, createdAt: String): ChangesetEntity = ChangesetEntity(
+        id = id,
+        bbox = "10.0,40.0,11.0,41.0",
+        createdAt = createdAt,
+        closedAt = createdAt,
+        open = false,
+        user = "Mario",
+        uid = 7L,
+        minLat = 40.0,
+        minLon = 10.0,
+        maxLat = 41.0,
+        maxLon = 11.0,
+        numChanges = 3,
+        commentsCount = 0,
+        tagsJson = null
+    )
 
     @Test
     fun `loadMoreFromNetwork shows the older changesets it downloaded`() = runTest {

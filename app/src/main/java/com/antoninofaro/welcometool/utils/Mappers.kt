@@ -15,7 +15,9 @@ fun ChangesetEntity.toUiModel(isOnline: Boolean): ChangesetUiModel {
     val reasonsList = try {
         if (!osmchaReasonsJson.isNullOrBlank()) {
             Json.decodeFromString<List<String>>(osmchaReasonsJson)
-        } else emptyList()
+        } else {
+            emptyList()
+        }
     } catch (_: Exception) {
         emptyList()
     }
@@ -26,46 +28,40 @@ fun ChangesetEntity.toUiModel(isOnline: Boolean): ChangesetUiModel {
     )
 }
 
-fun UserEntity.toOsmUser(): OsmUser {
-    return OsmUser(
-        id = id,
-        displayName = displayName,
-        accountCreated = accountCreated,
-        description = description,
-        img = imgUrl?.let { UserImage(it) },
-        roles = emptyList(),
-        changesets = CountWrapper(totalEdits),
-        traces = null,
-        etag = etag,
-        lastModified = lastModified
-    )
-}
+fun UserEntity.toOsmUser(): OsmUser = OsmUser(
+    id = id,
+    displayName = displayName,
+    accountCreated = accountCreated,
+    description = description,
+    img = imgUrl?.let { UserImage(it) },
+    roles = emptyList(),
+    changesets = CountWrapper(totalEdits),
+    traces = null,
+    etag = etag,
+    lastModified = lastModified
+)
 
-fun UserEntity.toAnalysis(lastActiveDateOverride: String? = lastActiveDate): UserAnalysis {
-    return UserAnalysis(
-        accountAge = accountAge,
-        isNewcomer = isNewcomer,
-        isReturning = isReturning,
-        isPowerUser = isPowerUser,
-        isRegular = !isNewcomer && !isReturning && !isPowerUser,
-        totalEdits = totalEdits,
-        firstChangesetDate = firstChangesetDate,
-        lastActiveDate = lastActiveDateOverride,
-        osmchaLikes = osmchaLikes,
-        osmchaDislikes = osmchaDislikes,
-        blocksReceived = blocksReceived,
-        isWelcomed = isWelcomed
-    )
-}
+fun UserEntity.toAnalysis(lastActiveDateOverride: String? = lastActiveDate): UserAnalysis = UserAnalysis(
+    accountAge = accountAge,
+    isNewcomer = isNewcomer,
+    isReturning = isReturning,
+    isPowerUser = isPowerUser,
+    isRegular = !isNewcomer && !isReturning && !isPowerUser,
+    totalEdits = totalEdits,
+    firstChangesetDate = firstChangesetDate,
+    lastActiveDate = lastActiveDateOverride,
+    osmchaLikes = osmchaLikes,
+    osmchaDislikes = osmchaDislikes,
+    blocksReceived = blocksReceived,
+    isWelcomed = isWelcomed
+)
 
-fun UserEntity.toUiModel(): UserUiModel {
-    return UserUiModel(
-        this.toOsmUser(),
-        this.toAnalysis(),
-        this.lastUpdated,
-        this.osmchaLastChecked
-    )
-}
+fun UserEntity.toUiModel(): UserUiModel = UserUiModel(
+    this.toOsmUser(),
+    this.toAnalysis(),
+    this.lastUpdated,
+    this.osmchaLastChecked
+)
 
 fun UserAreaActivityWithUser.toUiModel(): UserUiModel {
     val analysis = user.toAnalysis(lastActiveDateOverride = lastChangesetDate)
@@ -77,25 +73,23 @@ fun UserAreaActivityWithUser.toUiModel(): UserUiModel {
     )
 }
 
-fun OsmUser.toEntity(analysis: UserAnalysis): UserEntity {
-    return UserEntity(
-        id = id,
-        displayName = displayName,
-        accountCreated = accountCreated,
-        description = description,
-        accountAge = analysis.accountAge,
-        isNewcomer = analysis.isNewcomer,
-        isReturning = analysis.isReturning,
-        isPowerUser = analysis.isPowerUser,
-        totalEdits = analysis.totalEdits,
-        firstChangesetDate = analysis.firstChangesetDate,
-        lastActiveDate = analysis.lastActiveDate,
-        osmchaLikes = analysis.osmchaLikes,
-        osmchaDislikes = analysis.osmchaDislikes,
-        blocksReceived = analysis.blocksReceived,
-        isWelcomed = analysis.isWelcomed,
-        imgUrl = img?.href,
-        etag = null, // Set in repo or dao
-        lastModified = null
-    )
-}
+fun OsmUser.toEntity(analysis: UserAnalysis): UserEntity = UserEntity(
+    id = id,
+    displayName = displayName,
+    accountCreated = accountCreated,
+    description = description,
+    accountAge = analysis.accountAge,
+    isNewcomer = analysis.isNewcomer,
+    isReturning = analysis.isReturning,
+    isPowerUser = analysis.isPowerUser,
+    totalEdits = analysis.totalEdits,
+    firstChangesetDate = analysis.firstChangesetDate,
+    lastActiveDate = analysis.lastActiveDate,
+    osmchaLikes = analysis.osmchaLikes,
+    osmchaDislikes = analysis.osmchaDislikes,
+    blocksReceived = analysis.blocksReceived,
+    isWelcomed = analysis.isWelcomed,
+    imgUrl = img?.href,
+    etag = null, // Set in repo or dao
+    lastModified = null
+)

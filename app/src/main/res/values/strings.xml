@@ -13,8 +13,10 @@
     <string name="cancel_btn">Annulla</string>
     <string name="channel_new_mapper_desc">Avvisa quando vengono rilevati nuovi utenti</string>
     <string name="channel_new_mapper_name">Nuovi Mappatori</string>
+    <string name="channel_new_mapper_silent_name">Nuovi Mappatori (ore di silenzio)</string>
     <string name="channel_updates_desc">Notifiche per nuovi mappatori nell\'area selezionata</string>
     <string name="channel_updates_name">Aggiornamenti Mappatori</string>
+    <string name="channel_updates_silent_name">Aggiornamenti Mappatori (ore di silenzio)</string>
     <string name="clear_btn">Svuota</string>
     <string name="clear_dialog_desc">L\'operazione non può essere annullata.</string>
     <string name="clear_dialog_title">Cancellare la cronologia?</string>
@@ -92,6 +94,11 @@
     <string name="notif_new_mappers_content_title">Nuovi mappatori rilevati!</string>
     <string name="notif_new_mappers_plural_text">%d nuovi mappatori: %s</string>
     <string name="notif_new_mappers_plural_title">Nuovi mappatori (%d)</string>
+    <string name="notif_first_sighting_title">Nuovo utente nell\'area</string>
+    <string name="notif_first_sighting_text">%s ha mappato in %s per la prima volta.</string>
+    <string name="notif_first_sightings_plural_title">Nuovi utenti nell\'area (%d)</string>
+    <string name="notif_first_sightings_plural_text">%d nuovi utenti: %s</string>
+    <string name="notif_first_sightings_content_title">Nuovi utenti rilevati!</string>
     <string name="notif_test_title">Notifica di Prova</string>
     <string name="notif_test_body">Se vedi questo messaggio, il sistema di notifiche funziona correttamente!</string>
     <string name="send_test_notif">Invia notifica di prova</string>
@@ -233,7 +240,10 @@
     <string name="open_system_settings_title">Impostazioni di Sistema</string>
     <string name="exclude_editors_label">Escludi i seguenti editor (separati da virgola)</string>
     <string name="os_notifications_disabled_warning">Le notifiche sono disattivate nelle impostazioni del sistema Android.</string>
-    <string name="notif_rule_any_user_title">Primo avvistamento utente</string>>
+    <string name="notif_rule_any_user_title">Primo avvistamento utente</string>
+    <string name="notif_section_users">Notifiche utenti</string>
+    <string name="notif_section_changesets">Notifiche changeset</string>
+    <string name="notif_section_general">Opzioni generali</string>
     <string name="notif_rule_any_user_desc">Notifica la prima volta che un qualsiasi utente compare nell\'area monitorata</string>
     <string name="notif_rule_new_user_area_title">Nuovo utente attivo nell\'area</string>
     <string name="notif_rule_new_user_area_desc">Notifica quando un nuovo utente (&lt;60 giorni) effettua modifiche nell\'area</string>
@@ -245,7 +255,6 @@
     <string name="quiet_hours_desc">Disattiva i suoni e gli avvisi di notifica tra le 22:00 e le 07:00</string>
     <string name="min_changes_notif_title">Soglia minima modifiche changeset</string>
     <string name="min_changes_notif_desc">Notifica solo changeset con almeno N modifiche</string>
-    <string name="exclude_editors_title">Filtro Editor ed Esclusioni</string>
     <string name="exclude_streetcomplete_title">Escludi StreetComplete</string>
     <string name="exclude_streetcomplete_desc">Nascondi changeset e ignora notifiche creati con StreetComplete / quest automatiche</string>
     <string name="filter_editor_title">Filtra changeset per editor</string>
@@ -254,4 +263,5 @@
     <string name="osmcha_not_checked">Non ancora controllato su OSMCha</string>
     <string name="osmcha_checked_no_flags">Controllato su OSMCha: nessuna segnalazione</string>
     <string name="local_heuristic_tag">Sospetto (euristica locale app)</string>
+    <string name="personalize_os_notifications_title">Personalizza notifiche di sistema</string>
 </resources>

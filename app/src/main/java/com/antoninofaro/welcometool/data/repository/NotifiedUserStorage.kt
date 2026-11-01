@@ -5,11 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.antoninofaro.welcometool.di.NotifiedDataStore
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class NotifiedUserStorage @Inject constructor(
@@ -20,21 +20,23 @@ class NotifiedUserStorage @Inject constructor(
 
     suspend fun isNotified(userId: Long): Boolean = userId.toString() in flow.first()
 
-    suspend fun markAsNotified(userId: Long) =
-        store.edit { it[key] = (it[key] ?: emptySet()) + userId.toString() }
+    suspend fun markAsNotified(userId: Long) = store.edit {
+        it[key] =
+            (it[key] ?: emptySet()) + userId.toString()
+    }
 
-    suspend fun markAsNotifiedBatch(userIds: Collection<Long>) =
-        store.edit {
-            val existing = it[key] ?: emptySet()
-            val newIds = userIds.mapTo(mutableSetOf()) { it.toString() }
-            it[key] = existing + newIds
-        }
+    suspend fun markAsNotifiedBatch(userIds: Collection<Long>) = store.edit {
+        val existing = it[key] ?: emptySet()
+        val newIds = userIds.mapTo(mutableSetOf()) { it.toString() }
+        it[key] = existing + newIds
+    }
 
     suspend fun getAllNotifiedIds(): Set<String> = flow.first()
 
-    suspend fun removeNotified(userId: Long) =
-        store.edit { it[key] = (it[key] ?: emptySet()) - userId.toString() }
+    suspend fun removeNotified(userId: Long) = store.edit {
+        it[key] =
+            (it[key] ?: emptySet()) - userId.toString()
+    }
 
-    suspend fun clearAll() =
-        store.edit { it.remove(key) }
+    suspend fun clearAll() = store.edit { it.remove(key) }
 }

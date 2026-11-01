@@ -92,6 +92,8 @@ Do not alter business classification thresholds unless explicitly requested:
 
 ## Code Quality Standards & Conventions
 
+- **Filtering Logic**: Prefer database-level filtering (in DAOs) over in-memory filtering (in ViewModels) to prevent pagination bugs, offset misalignment, and empty result sets.
+- **UI vs Notification Filters**: Decouple UI list filters (e.g. `selectedEditors`) from notification-specific settings (`filterEditorQuery`). A setting meant for background alerts must not inadvertently hide items from a direct UI list view.
 - **Line Length Limit**: 100 characters per line (enforced via `.editorconfig` / Spotless / ktlint).
 - **File Length Target**: Target file length is under 400 lines. Split large screens into subcomponent files (`...Sections.kt`).
 - **Dependencies**: Use standard Kotlin/Android libraries first. Do not add unrequested third-party libraries.

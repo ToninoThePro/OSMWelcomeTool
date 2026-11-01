@@ -35,19 +35,13 @@ data class OsmUser(
 )
 
 @Serializable
-data class BlocksWrapper(
-    val received: CountWrapper? = null
-)
+data class BlocksWrapper(val received: CountWrapper? = null)
 
 @Serializable
-data class UserImage(
-    val href: String
-)
+data class UserImage(val href: String)
 
 @Serializable
-data class CountWrapper(
-    val count: Int
-)
+data class CountWrapper(val count: Int)
 
 @Serializable
 data class OsmChangesetWrapper(

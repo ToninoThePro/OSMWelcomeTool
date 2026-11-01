@@ -17,6 +17,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -53,6 +54,7 @@ class SettingsViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         whenever(appDatabase.changesetDao()).thenReturn(changesetDao)
+        runBlocking { whenever(changesetDao.getAllCreatedByTags()).thenReturn(emptyList()) }
         whenever(settingsRepository.settingsFlow).thenReturn(flowOf(AppSettings()))
         whenever(cacheRegistry.getCategories()).thenReturn(emptyList())
         whenever(application.getString(any())).thenReturn("")
@@ -190,5 +192,17 @@ class SettingsViewModelTest {
         viewModel.updateNotificationAutoDismissHours(12)
         testDispatcher.scheduler.advanceUntilIdle()
         verify(settingsRepository).updateNotificationAutoDismissHours(12)
+    }
+
+    @Test
+    fun `updateFilterEditorQuery writes only the last keystroke after debounce`() = runTest {
+        viewModel.updateFilterEditorQuery("S")
+        viewModel.updateFilterEditorQuery("St")
+        viewModel.updateFilterEditorQuery("StreetComplete")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(settingsRepository, never()).updateFilterEditorQuery("S")
+        verify(settingsRepository, never()).updateFilterEditorQuery("St")
+        verify(settingsRepository).updateFilterEditorQuery("StreetComplete")
     }
 }

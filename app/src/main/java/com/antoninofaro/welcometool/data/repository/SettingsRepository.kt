@@ -11,14 +11,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.antoninofaro.welcometool.utils.Constants
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
-import javax.inject.Inject
-import javax.inject.Singleton
 
 internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -55,14 +55,11 @@ data class AppSettings(
     val fetchChangesetDetailsFromOsmcha: Boolean = false,
     val monitoringAreas: List<MonitoringArea> = defaultMonitoringAreas(),
     val isOnboardingCompleted: Boolean = false,
-    val isLoaded: Boolean = false,
+    val isLoaded: Boolean = false
 )
 
 @Serializable
-data class MonitoringArea(
-    val name: String,
-    val bbox: String
-)
+data class MonitoringArea(val name: String, val bbox: String)
 
 private fun defaultMonitoringAreas(): List<MonitoringArea> = listOf(
     MonitoringArea(Constants.DEFAULT_AREA_NAME, Constants.WORLD_BBOX)
@@ -76,7 +73,7 @@ class SettingsRepository @Inject constructor(
 ) {
     private val dataStore = context.dataStore
 
-    private val _cacheFlags = kotlinx.coroutines.flow.MutableStateFlow(
+    private val _cacheFlagsFlow = kotlinx.coroutines.flow.MutableStateFlow(
         CacheFlags(
             osmApi = true,
             osmCha = true,
@@ -84,7 +81,7 @@ class SettingsRepository @Inject constructor(
             avatar = true
         )
     )
-    internal val cacheFlagsFlow: kotlinx.coroutines.flow.StateFlow<CacheFlags> = _cacheFlags
+    internal val cacheFlagsFlow: kotlinx.coroutines.flow.StateFlow<CacheFlags> = _cacheFlagsFlow
 
     data class CacheFlags(
         val osmApi: Boolean,
@@ -93,10 +90,10 @@ class SettingsRepository @Inject constructor(
         val avatar: Boolean
     )
 
-    fun isOsmApiCacheEnabledOnce(): Boolean = _cacheFlags.value.osmApi
-    fun isOsmChaCacheEnabledOnce(): Boolean = _cacheFlags.value.osmCha
-    fun isNominatimCacheEnabledOnce(): Boolean = _cacheFlags.value.nominatim
-    fun isAvatarCacheEnabledOnce(): Boolean = _cacheFlags.value.avatar
+    fun isOsmApiCacheEnabledOnce(): Boolean = _cacheFlagsFlow.value.osmApi
+    fun isOsmChaCacheEnabledOnce(): Boolean = _cacheFlagsFlow.value.osmCha
+    fun isNominatimCacheEnabledOnce(): Boolean = _cacheFlagsFlow.value.nominatim
+    fun isAvatarCacheEnabledOnce(): Boolean = _cacheFlagsFlow.value.avatar
 
     companion object {
         private val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -151,7 +148,7 @@ class SettingsRepository @Inject constructor(
         val cacheNominatim = preferences[CACHE_ENABLED_NOMINATIM] ?: legacyCacheEnabled ?: true
         val cacheAvatar = preferences[CACHE_ENABLED_AVATAR] ?: legacyCacheEnabled ?: true
 
-        _cacheFlags.value = CacheFlags(
+        _cacheFlagsFlow.value = CacheFlags(
             osmApi = cacheOsmApi,
             osmCha = cacheOsmCha,
             nominatim = cacheNominatim,
@@ -201,7 +198,7 @@ class SettingsRepository @Inject constructor(
             fetchChangesetDetailsFromOsmcha = rawOsmchaToggle && isOsmchaVerified,
             monitoringAreas = monitoringAreas,
             isOnboardingCompleted = preferences[ONBOARDING_COMPLETED] ?: false,
-            isLoaded = true,
+            isLoaded = true
         )
     }
 
@@ -226,9 +223,7 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    private fun encodeMonitoringAreas(areas: List<MonitoringArea>): String {
-        return json.encodeToString(areas)
-    }
+    private fun encodeMonitoringAreas(areas: List<MonitoringArea>): String = json.encodeToString(areas)
 
     private suspend fun <T> updatePreference(key: Preferences.Key<T>, value: T) {
         dataStore.edit { it[key] = value }
@@ -240,8 +235,7 @@ class SettingsRepository @Inject constructor(
 
     suspend fun updateAutoRefresh(enabled: Boolean) = updatePreference(AUTO_REFRESH, enabled)
 
-    suspend fun updateAutoRefreshInterval(minutes: Int) =
-        updatePreference(AUTO_REFRESH_INTERVAL, minutes)
+    suspend fun updateAutoRefreshInterval(minutes: Int) = updatePreference(AUTO_REFRESH_INTERVAL, minutes)
 
     suspend fun addMonitoringArea(area: MonitoringArea) {
         dataStore.edit { preferences ->
@@ -282,32 +276,23 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    suspend fun updateShowNotifications(enabled: Boolean) =
-        updatePreference(SHOW_NOTIFICATIONS, enabled)
+    suspend fun updateShowNotifications(enabled: Boolean) = updatePreference(SHOW_NOTIFICATIONS, enabled)
 
-    suspend fun updateShowNewChangesetNotifications(enabled: Boolean) =
-        updatePreference(SHOW_NEW_CHANGESET_NOTIFICATIONS, enabled)
+    suspend fun updateShowNewChangesetNotifications(enabled: Boolean) = updatePreference(SHOW_NEW_CHANGESET_NOTIFICATIONS, enabled)
 
-    suspend fun updateIndividualChangesetNotifications(enabled: Boolean) =
-        updatePreference(INDIVIDUAL_CHANGESET_NOTIFICATIONS, enabled)
+    suspend fun updateIndividualChangesetNotifications(enabled: Boolean) = updatePreference(INDIVIDUAL_CHANGESET_NOTIFICATIONS, enabled)
 
-    suspend fun updateNotificationAutoDismissHours(hours: Int) =
-        updatePreference(NOTIFICATION_AUTO_DISMISS_HOURS, hours)
+    suspend fun updateNotificationAutoDismissHours(hours: Int) = updatePreference(NOTIFICATION_AUTO_DISMISS_HOURS, hours)
 
-    suspend fun updateNotifyOnFirstUserSighting(enabled: Boolean) =
-        updatePreference(NOTIFY_ON_FIRST_USER_SIGHTING, enabled)
+    suspend fun updateNotifyOnFirstUserSighting(enabled: Boolean) = updatePreference(NOTIFY_ON_FIRST_USER_SIGHTING, enabled)
 
-    suspend fun updateNotifyOnNewUserAreaActivity(enabled: Boolean) =
-        updatePreference(NOTIFY_ON_NEW_USER_AREA_ACTIVITY, enabled)
+    suspend fun updateNotifyOnNewUserAreaActivity(enabled: Boolean) = updatePreference(NOTIFY_ON_NEW_USER_AREA_ACTIVITY, enabled)
 
-    suspend fun updateNotifyOnNoviceChangesetsOnly(enabled: Boolean) =
-        updatePreference(NOTIFY_ON_NOVICE_CHANGESETS_ONLY, enabled)
+    suspend fun updateNotifyOnNoviceChangesetsOnly(enabled: Boolean) = updatePreference(NOTIFY_ON_NOVICE_CHANGESETS_ONLY, enabled)
 
-    suspend fun updateQuietHoursEnabled(enabled: Boolean) =
-        updatePreference(QUIET_HOURS_ENABLED, enabled)
+    suspend fun updateQuietHoursEnabled(enabled: Boolean) = updatePreference(QUIET_HOURS_ENABLED, enabled)
 
-    suspend fun updateFilterEditorQuery(query: String) =
-        updatePreference(FILTER_EDITOR_QUERY, query)
+    suspend fun updateFilterEditorQuery(query: String) = updatePreference(FILTER_EDITOR_QUERY, query)
 
     suspend fun updateMinChangesetsFilter(min: Int) = updatePreference(MIN_CHANGESETS_FILTER, min)
 
@@ -341,7 +326,7 @@ class SettingsRepository @Inject constructor(
         // Update cache flags from DataStore
         val prefs = dataStore.data.first()
         val legacyCacheEnabled = prefs[CACHE_ENABLED]
-        _cacheFlags.value = CacheFlags(
+        _cacheFlagsFlow.value = CacheFlags(
             osmApi = prefs[CACHE_ENABLED_OSM_API] ?: legacyCacheEnabled ?: true,
             osmCha = prefs[CACHE_ENABLED_OSMCHA] ?: legacyCacheEnabled ?: true,
             nominatim = prefs[CACHE_ENABLED_NOMINATIM] ?: legacyCacheEnabled ?: true,
@@ -358,7 +343,7 @@ class SettingsRepository @Inject constructor(
             preferences[CACHE_ENABLED_AVATAR] = enabled
             preferences.remove(CACHE_ENABLED)
         }
-        _cacheFlags.value = CacheFlags(
+        _cacheFlagsFlow.value = CacheFlags(
             osmApi = enabled,
             osmCha = enabled,
             nominatim = enabled,
@@ -373,9 +358,7 @@ class SettingsRepository @Inject constructor(
 
     fun getOsmchaTokenOnce(): String = secureTokenStorage.getOsmchaToken()
 
-    suspend fun updateVerifiedOsmchaUsername(username: String) =
-        updatePreference(VERIFIED_OSMCHA_USERNAME, username)
-
+    suspend fun updateVerifiedOsmchaUsername(username: String) = updatePreference(VERIFIED_OSMCHA_USERNAME, username)
 
     suspend fun clearOsmchaToken() {
         secureTokenStorage.clearOsmchaToken()
@@ -384,29 +367,21 @@ class SettingsRepository @Inject constructor(
 
     suspend fun updateLastKnownChangesetId(id: Long) = updatePreference(LAST_KNOWN_CHANGESET_ID, id)
 
-    suspend fun updateLastKnownChangesetDate(date: String) =
-        updatePreference(LAST_KNOWN_CHANGESET_DATE, date)
+    suspend fun updateLastKnownChangesetDate(date: String) = updatePreference(LAST_KNOWN_CHANGESET_DATE, date)
 
-    suspend fun updateLastSyncStartTimeMs(timestampMs: Long) =
-        updatePreference(LAST_SYNC_START_TIME_MS, timestampMs)
+    suspend fun updateLastSyncStartTimeMs(timestampMs: Long) = updatePreference(LAST_SYNC_START_TIME_MS, timestampMs)
 
-    suspend fun updateLastPhaseBTimeMs(timestampMs: Long) =
-        updatePreference(LAST_PHASE_B_TIME_MS, timestampMs)
+    suspend fun updateLastPhaseBTimeMs(timestampMs: Long) = updatePreference(LAST_PHASE_B_TIME_MS, timestampMs)
 
-    suspend fun updateIsHistoricalExhausted(exhausted: Boolean) =
-        updatePreference(IS_HISTORICAL_EXHAUSTED, exhausted)
+    suspend fun updateIsHistoricalExhausted(exhausted: Boolean) = updatePreference(IS_HISTORICAL_EXHAUSTED, exhausted)
 
-    suspend fun updateOsmchaAutoRefreshDays(days: Int) =
-        updatePreference(OSMCHA_AUTO_REFRESH_DAYS, days)
+    suspend fun updateOsmchaAutoRefreshDays(days: Int) = updatePreference(OSMCHA_AUTO_REFRESH_DAYS, days)
 
-    suspend fun updateFetchChangesetDiffs(enabled: Boolean) =
-        updatePreference(FETCH_CHANGESET_DIFFS, enabled)
+    suspend fun updateFetchChangesetDiffs(enabled: Boolean) = updatePreference(FETCH_CHANGESET_DIFFS, enabled)
 
-    suspend fun updateFetchChangesetDetailsFromOsmcha(enabled: Boolean) =
-        updatePreference(FETCH_CHANGESET_DETAILS_FROM_OSMCHA, enabled)
+    suspend fun updateFetchChangesetDetailsFromOsmcha(enabled: Boolean) = updatePreference(FETCH_CHANGESET_DETAILS_FROM_OSMCHA, enabled)
 
-    suspend fun updateOnboardingCompleted(completed: Boolean) =
-        updatePreference(ONBOARDING_COMPLETED, completed)
+    suspend fun updateOnboardingCompleted(completed: Boolean) = updatePreference(ONBOARDING_COMPLETED, completed)
 
     suspend fun completeOnboarding(area: MonitoringArea) {
         dataStore.edit { preferences ->

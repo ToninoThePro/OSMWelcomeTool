@@ -46,7 +46,10 @@ class SafeApiCallTest {
     fun `onSuccess callback is invoked for Success`() = runTest {
         val safeResult = safeApiCall { 42 }
         var invoked = false
-        safeResult.onSuccess { invoked = true; assertThat(it).isEqualTo(42) }
+        safeResult.onSuccess {
+            invoked = true
+            assertThat(it).isEqualTo(42)
+        }
         assertThat(invoked).isTrue()
     }
 
@@ -62,7 +65,10 @@ class SafeApiCallTest {
     fun `onError callback is invoked for Error`() = runTest {
         val safeResult = safeApiCall<Unit> { throw RuntimeException("fail") }
         var invoked = false
-        safeResult.onError { invoked = true; assertThat(it.message).isEqualTo("fail") }
+        safeResult.onError {
+            invoked = true
+            assertThat(it.message).isEqualTo("fail")
+        }
         assertThat(invoked).isTrue()
     }
 

@@ -49,11 +49,15 @@ fun ExpandableSettingsSection(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = if (isDanger) CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
-        ) else CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        colors = if (isDanger) {
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer
+            )
+        } else {
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        }
     ) {
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
             Row(

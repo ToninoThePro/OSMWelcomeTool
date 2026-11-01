@@ -8,8 +8,7 @@ import timber.log.Timber
  */
 sealed class Result<out T> {
     data class Success<out T>(val data: T) : Result<T>()
-    data class Error(val exception: Exception, val message: String? = exception.message) :
-        Result<Nothing>()
+    data class Error(val exception: Exception, val message: String? = exception.message) : Result<Nothing>()
 
     val isSuccess: Boolean
         get() = this is Success
@@ -32,6 +31,7 @@ sealed class Result<out T> {
         else -> null
     }
 }
+
 /**
  * Extension function per eseguire un blocco in sicurezza e wrappare il risultato.
  * Include logica di retry limitata in caso di RateLimitException per fare da safety net,
@@ -85,14 +85,8 @@ inline fun <T> Result<T>.onError(action: (Exception) -> Unit): Result<T> {
  * @param errorMsg Messaggio da loggare in caso di errore
  * @param successMsg Funzione che genera il messaggio da loggare in caso di successo
  */
-inline fun <T> Result<T>.log(
-    errorMsg: String,
-    successMsg: (T) -> String
-): Result<T> {
-    return this.onSuccess {
-        Timber.d(successMsg(it))
-    }.onError {
-        Timber.e(it, errorMsg)
-    }
+inline fun <T> Result<T>.log(errorMsg: String, successMsg: (T) -> String): Result<T> = this.onSuccess {
+    Timber.d(successMsg(it))
+}.onError {
+    Timber.e(it, errorMsg)
 }
-

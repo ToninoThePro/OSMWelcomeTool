@@ -17,9 +17,7 @@ import javax.inject.Singleton
 object DatabaseModule {
     @Singleton
     @Provides
-    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
-        return AppDatabase.getDatabase(context)
-    }
+    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase = AppDatabase.getDatabase(context)
 
     @Singleton
     @Provides
@@ -27,11 +25,9 @@ object DatabaseModule {
 
     @Singleton
     @Provides
-    fun provideChangesetDao(appDatabase: AppDatabase): ChangesetDao =
-        appDatabase.changesetDao()
+    fun provideChangesetDao(appDatabase: AppDatabase): ChangesetDao = appDatabase.changesetDao()
 
     @Singleton
     @Provides
-    fun provideAreaSyncStateDao(appDatabase: AppDatabase): AreaSyncStateDao =
-        appDatabase.areaSyncStateDao()
+    fun provideAreaSyncStateDao(appDatabase: AppDatabase): AreaSyncStateDao = appDatabase.areaSyncStateDao()
 }

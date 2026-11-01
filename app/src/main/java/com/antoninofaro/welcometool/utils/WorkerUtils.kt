@@ -8,8 +8,8 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.antoninofaro.welcometool.worker.OsmSyncWorker
-import timber.log.Timber
 import java.util.concurrent.TimeUnit
+import timber.log.Timber
 
 object WorkerUtils {
     private const val OSM_SYNC_WORK_NAME = "OsmSyncWork"

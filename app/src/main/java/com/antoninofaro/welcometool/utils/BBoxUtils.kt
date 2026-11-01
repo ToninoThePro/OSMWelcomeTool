@@ -2,15 +2,10 @@ package com.antoninofaro.welcometool.utils
 
 import com.antoninofaro.welcometool.data.entity.ChangesetEntity
 import com.antoninofaro.welcometool.data.model.OsmChangeset
-import timber.log.Timber
 import java.util.concurrent.atomic.AtomicInteger
+import timber.log.Timber
 
-data class GeoBox(
-    val west: Double,
-    val south: Double,
-    val east: Double,
-    val north: Double
-) {
+data class GeoBox(val west: Double, val south: Double, val east: Double, val north: Double) {
     init {
         require(west in -180.0..180.0) { "west ($west) must be in [-180.0, 180.0]" }
         require(east in -180.0..180.0) { "east ($east) must be in [-180.0, 180.0]" }
@@ -20,17 +15,11 @@ data class GeoBox(
         require(south <= north) { "south ($south) must be <= north ($north)" }
     }
 
-    fun toOsmParam(): String {
-        return "$west,$south,$east,$north"
-    }
+    fun toOsmParam(): String = "$west,$south,$east,$north"
 
-    fun intersectsInclusive(o: GeoBox): Boolean {
-        return o.west <= east && o.east >= west && o.south <= north && o.north >= south
-    }
+    fun intersectsInclusive(o: GeoBox): Boolean = o.west <= east && o.east >= west && o.south <= north && o.north >= south
 
-    fun isSinglePoint(threshold: Double = 1e-6): Boolean {
-        return (north - south) < threshold && (east - west) < threshold
-    }
+    fun isSinglePoint(threshold: Double = 1e-6): Boolean = (north - south) < threshold && (east - west) < threshold
 
     fun centerLat(): Double = (south + north) / 2.0
     fun centerLon(): Double = (west + east) / 2.0

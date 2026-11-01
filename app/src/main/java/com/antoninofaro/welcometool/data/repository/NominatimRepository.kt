@@ -5,14 +5,14 @@ import com.antoninofaro.welcometool.data.model.safeApiCall
 import com.antoninofaro.welcometool.data.network.NominatimApiService
 import com.antoninofaro.welcometool.utils.Constants
 import com.antoninofaro.welcometool.utils.GeoBox
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class NominatimRepository @Inject constructor(
@@ -78,12 +78,9 @@ class NominatimRepository @Inject constructor(
     }
 
     // Nominatim returns [south, north, west, east], GeoBox converts to west,south,east,north.
-    private fun List<String>.toOsmBboxOrNull(): String? {
-        return try {
-            GeoBox.fromNominatim(this).toOsmParam()
-        } catch (_: Exception) {
-            null
-        }
+    private fun List<String>.toOsmBboxOrNull(): String? = try {
+        GeoBox.fromNominatim(this).toOsmParam()
+    } catch (_: Exception) {
+        null
     }
 }
-

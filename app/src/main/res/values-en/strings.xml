@@ -26,8 +26,10 @@
     <string name="cancel_btn">Cancel</string>
     <string name="channel_new_mapper_desc">Notify when new users are detected</string>
     <string name="channel_new_mapper_name">New Mappers</string>
+    <string name="channel_new_mapper_silent_name">New Mappers (quiet hours)</string>
     <string name="channel_updates_desc">Notifications for new mappers in the selected area</string>
     <string name="channel_updates_name">Mapper Updates</string>
+    <string name="channel_updates_silent_name">Mapper Updates (quiet hours)</string>
     <string name="clear_btn">Clear</string>
     <string name="clear_dialog_desc">This action cannot be undone.</string>
     <string name="clear_dialog_title">Clear history?</string>
@@ -97,6 +99,11 @@
     <string name="notif_new_mappers_content_title">New mappers detected!</string>
     <string name="notif_new_mappers_plural_text">%d new mappers: %s</string>
     <string name="notif_new_mappers_plural_title">New mappers (%d)</string>
+    <string name="notif_first_sighting_title">New user in the area</string>
+    <string name="notif_first_sighting_text">%s mapped in %s for the first time.</string>
+    <string name="notif_first_sightings_plural_title">New users in the area (%d)</string>
+    <string name="notif_first_sightings_plural_text">%d new users: %s</string>
+    <string name="notif_first_sightings_content_title">New users detected!</string>
     <string name="notif_test_title">Test Notification</string>
     <string name="notif_test_body">If you see this message, the notification system is working correctly!</string>
     <string name="send_test_notif">Send test notification</string>
@@ -233,7 +240,10 @@
     <string name="open_system_settings_title">System Settings</string>
     <string name="exclude_editors_label">Exclude the following editors (comma separated)</string>
     <string name="os_notifications_disabled_warning">Notifications are disabled in Android system settings.</string>
-    <string name="notif_rule_any_user_title">First user sighting</string>>
+    <string name="notif_rule_any_user_title">First user sighting</string>
+    <string name="notif_section_users">User notifications</string>
+    <string name="notif_section_changesets">Changeset notifications</string>
+    <string name="notif_section_general">General options</string>
     <string name="notif_rule_any_user_desc">Notify the first time any user appears in the monitored area</string>
     <string name="notif_rule_new_user_area_title">New user active in area</string>
     <string name="notif_rule_new_user_area_desc">Notify when a new user (&lt;60 days) makes changes in the area</string>
@@ -245,7 +255,6 @@
     <string name="quiet_hours_desc">Disable notification sounds and alerts between 22:00 and 07:00</string>
     <string name="min_changes_notif_title">Minimum changeset changes threshold</string>
     <string name="min_changes_notif_desc">Only notify changesets with at least N changes</string>
-    <string name="exclude_editors_title">Editor Filtering &amp; Exclusions</string>
     <string name="exclude_streetcomplete_title">Exclude StreetComplete</string>
     <string name="exclude_streetcomplete_desc">Hide changesets and ignore notifications created with StreetComplete / quest apps</string>
     <string name="filter_editor_title">Filter changesets by editor</string>
@@ -254,4 +263,5 @@
     <string name="osmcha_not_checked">Not yet checked on OSMCha</string>
     <string name="osmcha_checked_no_flags">Checked on OSMCha: no flags</string>
     <string name="local_heuristic_tag">Suspicious (local app heuristic)</string>
+    <string name="personalize_os_notifications_title">Personalize system notifications</string>
 </resources>

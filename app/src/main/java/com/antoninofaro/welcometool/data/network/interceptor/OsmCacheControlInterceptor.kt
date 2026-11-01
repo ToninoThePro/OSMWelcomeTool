@@ -5,7 +5,9 @@ import okhttp3.Interceptor
 import okhttp3.Response
 
 class OsmCacheControlInterceptor(
-    private val cacheEnabledProvider: () -> Boolean = { true }
+    private val cacheEnabledProvider: () -> Boolean = {
+        true
+    }
 ) : Interceptor {
 
     constructor(settingsRepository: SettingsRepository) : this({

@@ -2,9 +2,9 @@ package com.antoninofaro.welcometool.domain
 
 import com.antoninofaro.welcometool.data.model.ChangedElement
 import com.antoninofaro.welcometool.data.model.ChangedElementGroup
+import java.io.StringReader
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
-import java.io.StringReader
 
 object OsmChangeParser {
     fun parse(xmlString: String): ChangedElementGroup {
@@ -13,72 +13,22 @@ object OsmChangeParser {
         val deletes = mutableListOf<ChangedElement>()
 
         try {
+            val state = ParserState()
             val factory = XmlPullParserFactory.newInstance()
             factory.isNamespaceAware = true
             val parser = factory.newPullParser()
             parser.setInput(StringReader(xmlString))
 
             var eventType = parser.eventType
-            var currentAction: String? = null
-            var currentElementId: Long? = null
-            var currentElementType: String? = null
-            var currentTags = mutableMapOf<String, String>()
-
             while (eventType != XmlPullParser.END_DOCUMENT) {
-                val tagName = parser.name
-
                 when (eventType) {
-                    XmlPullParser.START_TAG -> {
-                        when (tagName) {
-                            "create", "modify", "delete" -> {
-                                currentAction = tagName
-                            }
+                    XmlPullParser.START_TAG ->
+                        processStartTag(parser, state)
 
-                            "node", "way", "relation" -> {
-                                currentElementType = tagName
-                                currentElementId =
-                                    parser.getAttributeValue(null, "id")?.toLongOrNull()
-                                currentTags = mutableMapOf()
-                            }
-
-                            "tag" -> {
-                                val k = parser.getAttributeValue(null, "k")
-                                val v = parser.getAttributeValue(null, "v")
-                                if (k != null && v != null) {
-                                    currentTags[k] = v
-                                }
-                            }
-                        }
-                    }
-
-                    XmlPullParser.END_TAG -> {
-                        when (tagName) {
-                            "create", "modify", "delete" -> {
-                                currentAction = null
-                            }
-
-                            "node", "way", "relation" -> {
-                                if (currentAction != null &&
-                                    currentElementId != null &&
-                                    currentElementType != null
-                                ) {
-                                    val element = ChangedElement(
-                                        type = currentElementType,
-                                        id = currentElementId,
-                                        action = currentAction,
-                                        tags = currentTags.toMap()
-                                    )
-                                    when (currentAction) {
-                                        "create" -> creates.add(element)
-                                        "modify" -> modifies.add(element)
-                                        "delete" -> deletes.add(element)
-                                    }
-                                }
-                                currentElementId = null
-                                currentElementType = null
-                            }
-                        }
-                    }
+                    XmlPullParser.END_TAG ->
+                        processEndTag(
+                            parser, state, creates, modifies, deletes
+                        )
                 }
                 eventType = parser.next()
             }
@@ -87,5 +37,76 @@ object OsmChangeParser {
         }
 
         return ChangedElementGroup(creates, modifies, deletes)
+    }
+
+    private class ParserState {
+        var currentAction: String? = null
+        var currentElementId: Long? = null
+        var currentElementType: String? = null
+        var currentTags = mutableMapOf<String, String>()
+    }
+
+    private fun processStartTag(parser: XmlPullParser, state: ParserState) {
+        when (parser.name) {
+            "create", "modify", "delete" ->
+                state.currentAction = parser.name
+
+            "node", "way", "relation" -> {
+                state.currentElementType = parser.name
+                state.currentElementId =
+                    parser.getAttributeValue(null, "id")
+                        ?.toLongOrNull()
+                state.currentTags = mutableMapOf()
+            }
+
+            "tag" -> {
+                val k = parser.getAttributeValue(null, "k")
+                val v = parser.getAttributeValue(null, "v")
+                if (k != null && v != null) {
+                    state.currentTags[k] = v
+                }
+            }
+        }
+    }
+
+    private fun processEndTag(
+        parser: XmlPullParser,
+        state: ParserState,
+        creates: MutableList<ChangedElement>,
+        modifies: MutableList<ChangedElement>,
+        deletes: MutableList<ChangedElement>
+    ) {
+        when (parser.name) {
+            "create", "modify", "delete" ->
+                state.currentAction = null
+
+            "node", "way", "relation" -> {
+                emitElement(state, creates, modifies, deletes)
+                state.currentElementId = null
+                state.currentElementType = null
+            }
+        }
+    }
+
+    private fun emitElement(
+        state: ParserState,
+        creates: MutableList<ChangedElement>,
+        modifies: MutableList<ChangedElement>,
+        deletes: MutableList<ChangedElement>
+    ) {
+        val action = state.currentAction ?: return
+        val id = state.currentElementId ?: return
+        val type = state.currentElementType ?: return
+        val element = ChangedElement(
+            type = type,
+            id = id,
+            action = action,
+            tags = state.currentTags.toMap()
+        )
+        when (action) {
+            "create" -> creates.add(element)
+            "modify" -> modifies.add(element)
+            "delete" -> deletes.add(element)
+        }
     }
 }

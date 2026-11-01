@@ -23,8 +23,8 @@ UI with expressive spacing and smooth transitions.
 
 | File                       | Role                                                                                                        |
 |----------------------------|-------------------------------------------------------------------------------------------------------------|
-| `MainViewModel.kt`         | Fetches changesets → enriches details → `UserAnalyzer` → Persistence. Paginates Room (size 100).            |
-| `ChangesetsViewModel.kt`   | Manages state for changeset listing and details.                                                            |
+| `MainViewModel.kt`         | Fetches changesets, delegates user recent changesets query to Dao, paginates Room.                          |
+| `ChangesetsViewModel.kt`   | Manages state for changeset listing, delegates filtering to Dao, handles offset pagination.                 |
 | `UserListScreen.kt`        | Expressive cards (24dp radius), Fading Edge scroll effect, Category filters, **stale data warning banner**. |
 | `UserDetailScreen.kt`      | Large avatar (120dp) + name in `headlineMedium`, StatusCards, Detail cards (24dp radius), Action buttons.   |
 | `ChangesetListScreen.kt`   | Lists recent changesets in the area.                                                                        |

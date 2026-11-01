@@ -6,16 +6,17 @@ import com.antoninofaro.welcometool.data.local.dao.AreaSyncStateDao
 import com.antoninofaro.welcometool.data.local.dao.ChangesetDao
 import com.antoninofaro.welcometool.data.model.OsmChangeset
 import com.antoninofaro.welcometool.data.model.Result
+import com.antoninofaro.welcometool.data.network.interceptor.RateLimitException
 import com.antoninofaro.welcometool.data.repository.OsmRepository
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
-import com.antoninofaro.welcometool.data.network.interceptor.RateLimitException
-import kotlinx.coroutines.delay
-import kotlinx.serialization.json.Json
-import timber.log.Timber
+import com.antoninofaro.welcometool.domain.ChangesetSyncManager.Companion.PHASE_B_FAST_AGE_HOURS
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
+import timber.log.Timber
 
 @Singleton
 class ChangesetSyncManager @Inject constructor(
@@ -37,11 +38,12 @@ class ChangesetSyncManager @Inject constructor(
     }
 
     /**
-     * Executes Phase A sync: fetches new changesets for the specified area [bbox]
-     * using backward cursor pagination without gaps.
+     * Executes Phase A sync: fetches new changesets for the specified
+     * area [bbox] using backward cursor pagination without gaps.
      *
-     * A sync that completed less than [MIN_SYNC_INTERVAL_MS] ago is skipped unless [force] is set,
-     * so the UI and the background worker do not duplicate the same request.
+     * A sync that completed less than [MIN_SYNC_INTERVAL_MS] ago is
+     * skipped unless [force] is set, so the UI and the background
+     * worker do not duplicate the same request.
      */
     suspend fun executePhaseA(
         bbox: String,
@@ -51,31 +53,76 @@ class ChangesetSyncManager @Inject constructor(
         delayBetweenPagesMs: Long = INTER_PAGE_DELAY_MS,
         force: Boolean = false
     ): Result<List<OsmChangeset>> {
-        var syncState = areaSyncStateDao.getSyncState(bbox)
+        val syncState = areaSyncStateDao.getSyncState(bbox)
             ?: AreaSyncStateEntity(bbox)
-        val lastSyncMs = syncState.lastSyncStartTimeMs
 
-        if (!force && lastSyncMs > 0L) {
-            val elapsedSinceLastSync = syncStartTimeMs - lastSyncMs
-            if (elapsedSinceLastSync in 0 until MIN_SYNC_INTERVAL_MS) {
-                Timber.d(
-                    "Phase A skipped for bbox %s: last sync %d min ago",
-                    bbox,
-                    elapsedSinceLastSync / 60_000L
-                )
-                return Result.Success(emptyList())
-            }
+        if (shouldSkipPhaseA(syncState, syncStartTimeMs, force)) {
+            return Result.Success(emptyList())
         }
 
+        val t1Str = computePhaseAStartTime(
+            syncState, syncStartTimeMs, initialWindowHours
+        )
+
+        val (allFetched, allPagesSuccessful) = fetchPhaseAPages(
+            bbox, t1Str, syncState, maxPages, delayBetweenPagesMs
+        )
+
+        persistPhaseAResults(allFetched, bbox)
+
+        if (allPagesSuccessful) {
+            updatePhaseASyncState(
+                syncState, syncStartTimeMs, allFetched
+            )
+        }
+
+        return Result.Success(allFetched)
+    }
+
+    private fun shouldSkipPhaseA(
+        syncState: AreaSyncStateEntity,
+        syncStartTimeMs: Long,
+        force: Boolean
+    ): Boolean {
+        if (force) return false
+        val lastSyncMs = syncState.lastSyncStartTimeMs
+        if (lastSyncMs <= 0L) return false
+        val elapsed = syncStartTimeMs - lastSyncMs
+        if (elapsed in 0 until MIN_SYNC_INTERVAL_MS) {
+            Timber.d(
+                "Phase A skipped for bbox %s: last sync %d min ago",
+                syncState.bbox,
+                elapsed / 60_000L
+            )
+            return true
+        }
+        return false
+    }
+
+    private fun computePhaseAStartTime(
+        syncState: AreaSyncStateEntity,
+        syncStartTimeMs: Long,
+        initialWindowHours: Long
+    ): String {
+        val lastSyncMs = syncState.lastSyncStartTimeMs
         val cursorStartInstant = if (lastSyncMs > 0L) {
             Instant.ofEpochMilli(lastSyncMs)
         } else {
-            Instant.ofEpochMilli(syncStartTimeMs).minus(initialWindowHours, ChronoUnit.HOURS)
+            Instant.ofEpochMilli(syncStartTimeMs)
+                .minus(initialWindowHours, ChronoUnit.HOURS)
         }
+        return cursorStartInstant
+            .minus(5, ChronoUnit.MINUTES)
+            .toString()
+    }
 
-        val t1Instant = cursorStartInstant.minus(5, ChronoUnit.MINUTES)
-        val t1Str = t1Instant.toString()
-
+    private suspend fun fetchPhaseAPages(
+        bbox: String,
+        t1Str: String,
+        syncState: AreaSyncStateEntity,
+        maxPages: Int,
+        delayBetweenPagesMs: Long
+    ): Pair<List<OsmChangeset>, Boolean> {
         val allFetched = mutableListOf<OsmChangeset>()
         val seenIds = mutableSetOf<Long>()
         var currentT2Str: String? = null
@@ -88,103 +135,156 @@ class ChangesetSyncManager @Inject constructor(
                 delay(delayBetweenPagesMs)
             }
 
-            val timeParam = if (currentT2Str == null) t1Str else "$t1Str,$currentT2Str"
+            val timeParam = buildTimeParam(t1Str, currentT2Str)
             val pageResult = osmRepository.fetchRecentChangesets(
-                bbox = bbox,
-                timeRange = timeParam,
-                limit = PAGE_LIMIT
+                bbox = bbox, timeRange = timeParam, limit = PAGE_LIMIT
             )
 
             if (pageResult !is Result.Success) {
                 allPagesSuccessful = false
-                val exception = pageResult.exceptionOrNull()
-                if (exception is RateLimitException) {
-                    throw exception
-                }
-                Timber.w("Phase A sync page %d failed: %s", pageCount, exception?.message)
+                handlePageError(pageResult, pageCount)
                 break
             }
 
-            val pageList = pageResult.data
-            if (pageList.isEmpty()) {
-                break
-            }
+            val hasMore = processPageChangesets(
+                pageResult.data, seenIds, syncState, allFetched, pageCount
+            )
+            if (!hasMore) break
 
-            val newItems = pageList.filter { seenIds.add(it.id) }
-            if (newItems.isEmpty()) {
-                Timber.d("Phase A anti-loop triggered at page %d (no new IDs)", pageCount)
-                break
-            }
-
-            // Early exit if we encounter changesets already synced in previous Phase A runs
-            if (syncState.forwardCursorId > 0L) {
-                val trulyNewItems = newItems.filter { it.id > syncState.forwardCursorId }
-                allFetched.addAll(trulyNewItems)
-                if (newItems.any { it.id <= syncState.forwardCursorId }) {
-                    Timber.d(
-                        "Phase A early exit triggered at page %d " +
-                            "(reached previously synced changeset ID %d)",
-                        pageCount,
-                        syncState.forwardCursorId
-                    )
-                    break
-                }
-            } else {
-                allFetched.addAll(newItems)
-            }
-
-            if (pageList.size < PAGE_LIMIT) {
-                break
-            }
-
-            val oldestInPage = pageList.minByOrNull { parseInstantToEpochMilli(it.createdAt) }
-            if (oldestInPage == null) break
-
-            val oldestInstant =
-                Instant.ofEpochMilli(parseInstantToEpochMilli(oldestInPage.createdAt))
-            currentT2Str = oldestInstant.plus(1, ChronoUnit.SECONDS).toString()
+            currentT2Str = advanceCursor(pageResult.data) ?: break
         }
 
         if (pageCount >= maxPages) {
             Timber.w(
-                "Reached max limit of %d pages during Phase A sync for bbox %s",
-                maxPages,
-                bbox
+                "Reached max limit of %d pages during Phase A for bbox %s",
+                maxPages, bbox
             )
         }
 
-        if (allFetched.isNotEmpty()) {
-            val entities = allFetched.map { it.toEntity(bbox, "recent") }
-            changesetDao.insertOrUpdateChangesets(entities)
-        }
-
-        if (allPagesSuccessful) {
-            syncState = syncState.copy(lastSyncStartTimeMs = syncStartTimeMs)
-            val maxChangeset = allFetched.maxByOrNull { it.id }
-            if (maxChangeset != null && maxChangeset.id > syncState.forwardCursorId) {
-                syncState = syncState.copy(
-                    forwardCursorId = maxChangeset.id,
-                    forwardCursorDate = maxChangeset.createdAt
-                )
-            }
-            areaSyncStateDao.insertOrUpdate(syncState)
-
-            // Legacy fallbacks (optional but safe)
-            settingsRepository.updateLastSyncStartTimeMs(syncStartTimeMs)
-            allFetched.maxByOrNull { it.createdAt }?.let { newest ->
-                settingsRepository.updateLastKnownChangesetId(newest.id)
-                settingsRepository.updateLastKnownChangesetDate(newest.createdAt)
-            }
-        }
-
-        return Result.Success(allFetched)
+        return allFetched to allPagesSuccessful
     }
 
     /**
-     * Executes Phase B sync: updates status for changesets that are currently open in Room.
-     * Only runs if open changesets exist and enough time has elapsed since last Phase B run.
-     * Changesets younger than [PHASE_B_FAST_AGE_HOURS] are polled every run, older ones only
-     * every [PHASE_B_SLOW_CADENCE_MS]. Tracking stops at [MAX_TRACKING_AGE_HOURS] because OSM
+     * Deduplicates and collects items from a page.
+     * Returns true if pagination should continue, false to stop.
+     */
+    private fun processPageChangesets(
+        pageList: List<OsmChangeset>,
+        seenIds: MutableSet<Long>,
+        syncState: AreaSyncStateEntity,
+        allFetched: MutableList<OsmChangeset>,
+        pageCount: Int
+    ): Boolean {
+        if (pageList.isEmpty()) return false
+
+        val newItems = pageList.filter { seenIds.add(it.id) }
+        if (newItems.isEmpty()) {
+            Timber.d(
+                "Phase A anti-loop triggered at page %d (no new IDs)",
+                pageCount
+            )
+            return false
+        }
+
+        val shouldStop = collectNewItems(
+            newItems, syncState, allFetched, pageCount
+        )
+        return !shouldStop && pageList.size >= PAGE_LIMIT
+    }
+
+    private fun buildTimeParam(t1Str: String, currentT2Str: String?): String = if (currentT2Str == null) t1Str else "$t1Str,$currentT2Str"
+
+    private fun handlePageError(pageResult: Result<*>, pageCount: Int) {
+        val exception = pageResult.exceptionOrNull()
+        if (exception is RateLimitException) throw exception
+        Timber.w(
+            "Phase A sync page %d failed: %s",
+            pageCount, exception?.message
+        )
+    }
+
+    /**
+     * Adds truly-new items to [allFetched] and returns `true`
+     * when pagination should stop (we reached a previously
+     * synced changeset).
+     */
+    private fun collectNewItems(
+        newItems: List<OsmChangeset>,
+        syncState: AreaSyncStateEntity,
+        allFetched: MutableList<OsmChangeset>,
+        pageCount: Int
+    ): Boolean {
+        if (syncState.forwardCursorId > 0L) {
+            allFetched.addAll(
+                newItems.filter { it.id > syncState.forwardCursorId }
+            )
+            if (newItems.any { it.id <= syncState.forwardCursorId }) {
+                Timber.d(
+                    "Phase A early exit triggered at page %d " +
+                        "(reached previously synced ID %d)",
+                    pageCount, syncState.forwardCursorId
+                )
+                return true
+            }
+        } else {
+            allFetched.addAll(newItems)
+        }
+        return false
+    }
+
+    private fun advanceCursor(pageList: List<OsmChangeset>): String? {
+        val oldest = pageList.minByOrNull {
+            parseInstantToEpochMilli(it.createdAt)
+        } ?: return null
+        val oldestInstant = Instant.ofEpochMilli(
+            parseInstantToEpochMilli(oldest.createdAt)
+        )
+        return oldestInstant.plus(1, ChronoUnit.SECONDS).toString()
+    }
+
+    private suspend fun persistPhaseAResults(fetched: List<OsmChangeset>, bbox: String) {
+        if (fetched.isNotEmpty()) {
+            val entities = fetched.map { it.toEntity(bbox, "recent") }
+            changesetDao.insertOrUpdateChangesets(entities)
+        }
+    }
+
+    private suspend fun updatePhaseASyncState(
+        syncState: AreaSyncStateEntity,
+        syncStartTimeMs: Long,
+        allFetched: List<OsmChangeset>
+    ) {
+        var updated = syncState.copy(
+            lastSyncStartTimeMs = syncStartTimeMs
+        )
+        val maxChangeset = allFetched.maxByOrNull { it.id }
+        if (maxChangeset != null &&
+            maxChangeset.id > updated.forwardCursorId
+        ) {
+            updated = updated.copy(
+                forwardCursorId = maxChangeset.id,
+                forwardCursorDate = maxChangeset.createdAt
+            )
+        }
+        areaSyncStateDao.insertOrUpdate(updated)
+
+        // Legacy fallbacks (optional but safe)
+        settingsRepository.updateLastSyncStartTimeMs(syncStartTimeMs)
+        allFetched.maxByOrNull { it.createdAt }?.let { newest ->
+            settingsRepository.updateLastKnownChangesetId(newest.id)
+            settingsRepository.updateLastKnownChangesetDate(newest.createdAt)
+        }
+    }
+
+    // ─── Phase B ───────────────────────────────────────────────
+
+    /**
+     * Executes Phase B sync: updates status for changesets that are
+     * currently open in Room. Only runs if open changesets exist and
+     * enough time has elapsed since the last Phase B run.
+     * Changesets younger than [PHASE_B_FAST_AGE_HOURS] are polled
+     * every run, older ones only every [PHASE_B_SLOW_CADENCE_MS].
+     * Tracking stops at [MAX_TRACKING_AGE_HOURS] because OSM
      * auto-closes changesets after 24 hours of inactivity.
      */
     suspend fun executePhaseB(
@@ -194,10 +294,12 @@ class ChangesetSyncManager @Inject constructor(
     ): Int {
         var syncState = areaSyncStateDao.getSyncState(bbox)
             ?: AreaSyncStateEntity(bbox)
-        val lastPhaseB = syncState.lastPhaseBTimeMs
 
-        if (!force && (nowMs - lastPhaseB) < PHASE_B_CADENCE_MS) {
-            Timber.d("Phase B skipped due to cadence interval (%d ms elapsed)", nowMs - lastPhaseB)
+        if (!force && (nowMs - syncState.lastPhaseBTimeMs) < PHASE_B_CADENCE_MS) {
+            Timber.d(
+                "Phase B skipped due to cadence interval (%d ms elapsed)",
+                nowMs - syncState.lastPhaseBTimeMs
+            )
             return 0
         }
 
@@ -208,79 +310,95 @@ class ChangesetSyncManager @Inject constructor(
             return 0
         }
 
-        var updatedCount = 0
-
         val (expired, active) = openEntities.partition {
             ageHours(it.createdAt, nowMs) >= MAX_TRACKING_AGE_HOURS
         }
 
-        // One last fetch before tracking stops, so an expired changeset is not frozen as "open"
-        // with stale counts (OSM closes it 24h after the last edit, not after creation).
-        val expiredFetched = mutableMapOf<Long, OsmChangeset>()
-        expired.chunked(PAGE_LIMIT).forEach { chunk ->
-            val result = osmRepository.fetchChangesetsByIds(chunk.map { it.id })
-            if (result is Result.Success) result.data.forEach { expiredFetched[it.id] = it }
-        }
-        expired.forEach { entity ->
-            val fetched = expiredFetched[entity.id]
-            changesetDao.updatePhaseBStatus(
-                changesetId = entity.id,
-                open = fetched?.open ?: entity.open,
-                closedAt = fetched?.closedAt ?: entity.closedAt,
-                numChanges = fetched?.totalChanges ?: entity.numChanges,
-                commentsCount = fetched?.commentsCount ?: entity.commentsCount,
-                stopTracking = true,
-                tagsJson = fetched?.tags?.let { json.encodeToString(it) } ?: entity.tagsJson,
-                minLat = fetched?.minLat ?: entity.minLat,
-                minLon = fetched?.minLon ?: entity.minLon,
-                maxLat = fetched?.maxLat ?: entity.maxLat,
-                maxLon = fetched?.maxLon ?: entity.maxLon,
-                lastUpdated = nowMs
-            )
-            updatedCount++
-        }
-
-        val dueEntities = active.filter { entity ->
-            force || ageHours(entity.createdAt, nowMs) < PHASE_B_FAST_AGE_HOURS ||
-                (nowMs - entity.lastUpdated) >= PHASE_B_SLOW_CADENCE_MS
-        }
-
-        dueEntities.chunked(PAGE_LIMIT).forEach { chunk ->
-            val result = osmRepository.fetchChangesetsByIds(chunk.map { it.id })
-
-            if (result is Result.Success) {
-                val fetchedMap = result.data.associateBy { it.id }
-
-                for (entity in chunk) {
-                    val fetched = fetchedMap[entity.id] ?: continue
-                    changesetDao.updatePhaseBStatus(
-                        changesetId = entity.id,
-                        open = fetched.open,
-                        closedAt = fetched.closedAt,
-                        numChanges = fetched.totalChanges,
-                        commentsCount = fetched.commentsCount,
-                        stopTracking = !fetched.open,
-                        tagsJson = fetched.tags?.let { json.encodeToString(it) }
-                            ?: entity.tagsJson,
-                        minLat = fetched.minLat ?: entity.minLat,
-                        minLon = fetched.minLon ?: entity.minLon,
-                        maxLat = fetched.maxLat ?: entity.maxLat,
-                        maxLon = fetched.maxLon ?: entity.maxLon,
-                        lastUpdated = nowMs
-                    )
-                    updatedCount++
-                }
-            }
-        }
+        var updatedCount = updateExpiredChangesets(expired, nowMs)
+        updatedCount += updateActiveChangesets(active, nowMs, force)
 
         syncState = syncState.copy(lastPhaseBTimeMs = nowMs)
         areaSyncStateDao.insertOrUpdate(syncState)
         return updatedCount
     }
 
-    private fun ageHours(createdAt: String, nowMs: Long): Long {
-        return (nowMs - parseInstantToEpochMilli(createdAt)) / 3_600_000L
+    private suspend fun updateExpiredChangesets(expired: List<ChangesetEntity>, nowMs: Long): Int {
+        if (expired.isEmpty()) return 0
+
+        val fetched = mutableMapOf<Long, OsmChangeset>()
+        expired.chunked(PAGE_LIMIT).forEach { chunk ->
+            val result = osmRepository.fetchChangesetsByIds(
+                chunk.map { it.id }
+            )
+            if (result is Result.Success) {
+                result.data.forEach { fetched[it.id] = it }
+            }
+        }
+
+        expired.forEach { entity ->
+            val remote = fetched[entity.id]
+            updateChangesetFromRemote(entity, remote, nowMs, stopTracking = true)
+        }
+        return expired.size
     }
+
+    private suspend fun updateActiveChangesets(
+        active: List<ChangesetEntity>,
+        nowMs: Long,
+        force: Boolean
+    ): Int {
+        val dueEntities = active.filter { entity ->
+            force ||
+                ageHours(entity.createdAt, nowMs) < PHASE_B_FAST_AGE_HOURS ||
+                (nowMs - entity.lastUpdated) >= PHASE_B_SLOW_CADENCE_MS
+        }
+        var updatedCount = 0
+
+        dueEntities.chunked(PAGE_LIMIT).forEach { chunk ->
+            val result = osmRepository.fetchChangesetsByIds(
+                chunk.map { it.id }
+            )
+            if (result is Result.Success) {
+                val fetchedMap = result.data.associateBy { it.id }
+                for (entity in chunk) {
+                    val remote = fetchedMap[entity.id] ?: continue
+                    updateChangesetFromRemote(
+                        entity, remote, nowMs,
+                        stopTracking = !remote.open
+                    )
+                    updatedCount++
+                }
+            }
+        }
+        return updatedCount
+    }
+
+    private suspend fun updateChangesetFromRemote(
+        entity: ChangesetEntity,
+        remote: OsmChangeset?,
+        nowMs: Long,
+        stopTracking: Boolean
+    ) {
+        changesetDao.updatePhaseBStatus(
+            changesetId = entity.id,
+            open = remote?.open ?: entity.open,
+            closedAt = remote?.closedAt ?: entity.closedAt,
+            numChanges = remote?.totalChanges ?: entity.numChanges,
+            commentsCount = remote?.commentsCount ?: entity.commentsCount,
+            stopTracking = stopTracking,
+            tagsJson = remote?.tags?.let { json.encodeToString(it) }
+                ?: entity.tagsJson,
+            minLat = remote?.minLat ?: entity.minLat,
+            minLon = remote?.minLon ?: entity.minLon,
+            maxLat = remote?.maxLat ?: entity.maxLat,
+            maxLon = remote?.maxLon ?: entity.maxLon,
+            lastUpdated = nowMs
+        )
+    }
+
+    // ─── Utilities ─────────────────────────────────────────────
+
+    private fun ageHours(createdAt: String, nowMs: Long): Long = (nowMs - parseInstantToEpochMilli(createdAt)) / 3_600_000L
 
     private fun OsmChangeset.toEntity(
         bbox: String,
@@ -288,7 +406,9 @@ class ChangesetSyncManager @Inject constructor(
     ): ChangesetEntity {
         val tagsJsonStr = if (!tags.isNullOrEmpty()) {
             json.encodeToString(tags)
-        } else null
+        } else {
+            null
+        }
 
         return ChangesetEntity(
             id = id,
@@ -311,11 +431,9 @@ class ChangesetSyncManager @Inject constructor(
         )
     }
 
-    private fun parseInstantToEpochMilli(isoString: String): Long {
-        return try {
-            Instant.parse(isoString).toEpochMilli()
-        } catch (_: Exception) {
-            0L
-        }
+    private fun parseInstantToEpochMilli(isoString: String): Long = try {
+        Instant.parse(isoString).toEpochMilli()
+    } catch (_: Exception) {
+        0L
     }
 }

@@ -22,8 +22,10 @@ import com.antoninofaro.welcometool.data.repository.VerifyTokenResult
 import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
 import com.antoninofaro.welcometool.utils.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +37,28 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import javax.inject.Inject
+import timber.log.Timber
+
+// Hoisted so the pattern is compiled once: a new Regex was built for every changeset tag before.
+private val CREATED_BY_REGEX = "\"created_by\"\\s*:\\s*\"(.*?)\"".toRegex()
+private val FALLBACK_EDITORS = listOf(
+    "StreetComplete", "JOSM", "iD", "Vespucci", "Every Door",
+    "Rapid", "Go Map!!", "OsmAnd", "Maps.me"
+)
+
+/**
+ * Turns raw changeset tag JSON into the editor names shown as suggestions.
+ * Used to run on the main thread inside composition; with thousands of changesets it froze the
+ * screen.
+ */
+internal fun buildEditorSuggestions(tags: List<String>): List<String> {
+    val parsed = tags.flatMap { tagJson ->
+        val createdBy = CREATED_BY_REGEX.find(tagJson)?.groupValues?.get(1)
+            ?: return@flatMap emptyList()
+        listOf(createdBy, createdBy.substringBefore("/").substringBefore(" ").trim())
+    }
+    return (FALLBACK_EDITORS + parsed).distinct().sorted()
+}
 
 sealed interface TokenVerificationState {
     data object Idle : TokenVerificationState
@@ -97,15 +120,23 @@ class SettingsViewModel @Inject constructor(
 
     private var cacheSizeJob: Job? = null
 
-    private val _knownEditorTags = MutableStateFlow<List<String>>(emptyList())
-    val knownEditorTags: StateFlow<List<String>> = _knownEditorTags.asStateFlow()
+    // Parsed once on IO; the screen used to do this regex work in composition.
+    private val _editorSuggestions = MutableStateFlow<List<String>>(emptyList())
+    val editorSuggestions: StateFlow<List<String>> = _editorSuggestions.asStateFlow()
 
     private var verifyJob: Job? = null
+    private var filterQueryJob: Job? = null
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val tags = appDatabase.changesetDao().getAllCreatedByTags()
-            _knownEditorTags.value = tags
+            val startedAt = System.currentTimeMillis()
+            _editorSuggestions.value = buildEditorSuggestions(tags)
+            Timber.d(
+                "Parsed ${tags.size} created_by tags into " +
+                    "${_editorSuggestions.value.size} suggestions in " +
+                    "${System.currentTimeMillis() - startedAt} ms"
+            )
         }
         verifyJob = viewModelScope.launch {
             val s = settingsRepository.settingsFlow.first()
@@ -143,7 +174,6 @@ class SettingsViewModel @Inject constructor(
         com.antoninofaro.welcometool.utils.WorkerUtils.triggerOneTimeOsmSync(context)
     }
 
-
     suspend fun completeOnboarding(area: MonitoringArea) {
         settingsRepository.completeOnboarding(area)
     }
@@ -157,6 +187,7 @@ class SettingsViewModel @Inject constructor(
             try {
                 when (val result = nominatimRepository.searchAreas(query.trim())) {
                     is Result.Success -> _nominatimResults.value = result.data
+
                     is Result.Error -> {
                         _nominatimResults.value = emptyList()
                         _areaSearchError.value =
@@ -210,23 +241,36 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun updateNotificationAutoDismissHours(hours: Int) =
-        viewModelScope.launch { settingsRepository.updateNotificationAutoDismissHours(hours) }
+    fun updateNotificationAutoDismissHours(hours: Int) = viewModelScope.launch {
+        settingsRepository.updateNotificationAutoDismissHours(hours)
+    }
 
-    fun updateNotifyOnFirstUserSighting(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.updateNotifyOnFirstUserSighting(enabled) }
+    fun updateNotifyOnFirstUserSighting(enabled: Boolean) = viewModelScope.launch {
+        settingsRepository.updateNotifyOnFirstUserSighting(enabled)
+    }
 
-    fun updateNotifyOnNewUserAreaActivity(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.updateNotifyOnNewUserAreaActivity(enabled) }
+    fun updateNotifyOnNewUserAreaActivity(enabled: Boolean) = viewModelScope.launch {
+        settingsRepository.updateNotifyOnNewUserAreaActivity(enabled)
+    }
 
-    fun updateNotifyOnNoviceChangesetsOnly(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.updateNotifyOnNoviceChangesetsOnly(enabled) }
+    fun updateNotifyOnNoviceChangesetsOnly(enabled: Boolean) = viewModelScope.launch {
+        settingsRepository.updateNotifyOnNoviceChangesetsOnly(enabled)
+    }
 
-    fun updateQuietHoursEnabled(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.updateQuietHoursEnabled(enabled) }
+    fun updateQuietHoursEnabled(enabled: Boolean) = viewModelScope.launch {
+        settingsRepository.updateQuietHoursEnabled(enabled)
+    }
 
-    fun updateFilterEditorQuery(query: String) =
-        viewModelScope.launch { settingsRepository.updateFilterEditorQuery(query) }
+    fun updateFilterEditorQuery(query: String) {
+        // Debounced: the text field called this on every keystroke, and each call wrote DataStore,
+        // which re-emitted AppSettings and recomposed the whole screen.
+        // shortcut: keystrokes typed in the last 250 ms before leaving are not saved.
+        filterQueryJob?.cancel()
+        filterQueryJob = viewModelScope.launch {
+            delay(250)
+            settingsRepository.updateFilterEditorQuery(query)
+        }
+    }
 
     fun startCacheSizeCalculation() {
         if (_isCalculatingSizes.value) return
@@ -256,7 +300,6 @@ class SettingsViewModel @Inject constructor(
             notificationHelper.sendTestNotification()
         }
     }
-
 
     fun updateOsmchaToken(token: String) {
         verifyJob?.cancel()
@@ -346,8 +389,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun getTokenVerifiedMessage(username: String): String =
-        application.getString(R.string.token_verified_snackbar, username)
+    fun getTokenVerifiedMessage(username: String): String = application.getString(R.string.token_verified_snackbar, username)
 
     private val _settingsMessage = MutableStateFlow<String?>(null)
     val settingsMessage: StateFlow<String?> = _settingsMessage.asStateFlow()
@@ -357,7 +399,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     enum class ExportFormat {
-        CSV, JSON
+        CSV,
+        JSON
     }
 
     fun exportWelcomedUsers(context: android.content.Context, format: ExportFormat) {

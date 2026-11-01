@@ -8,7 +8,7 @@ data class UserUiModel(
     val user: OsmUser,
     val analysis: UserAnalysis,
     val lastUpdated: Long = 0L,
-    val osmchaLastChecked: Long = 0L,
+    val osmchaLastChecked: Long = 0L
 )
 
 enum class OsmchaState { NoToken, Loading, Loaded, Error }
@@ -34,5 +34,5 @@ data class MainUiState(
     val osmchaLikes: Int = 0,
     val osmchaDislikes: Int = 0,
     val isOnline: Boolean = true,
-    val lastSyncTimestamp: Long = 0L,
+    val lastSyncTimestamp: Long = 0L
 )

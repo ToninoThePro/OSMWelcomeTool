@@ -42,14 +42,14 @@ class DatabaseMigrationTest {
                     )
                 }
 
-                    override fun onUpgrade(
-                        db: SupportSQLiteDatabase,
-                        oldVersion: Int,
-                        newVersion: Int
-                    ) {
-                    }
-                })
-                .build()
+                override fun onUpgrade(
+                    db: SupportSQLiteDatabase,
+                    oldVersion: Int,
+                    newVersion: Int
+                ) {
+                }
+            })
+            .build()
 
         val openHelper = factory.create(config)
         val db = openHelper.writableDatabase

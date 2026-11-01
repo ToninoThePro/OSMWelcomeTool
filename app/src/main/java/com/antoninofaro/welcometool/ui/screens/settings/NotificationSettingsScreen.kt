@@ -1,15 +1,20 @@
 package com.antoninofaro.welcometool.ui.screens.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,47 +27,51 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Surface
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.antoninofaro.welcometool.BuildConfig
 import com.antoninofaro.welcometool.R
 import com.antoninofaro.welcometool.ui.components.fadingEdge
 
+// Hoisted so the list is allocated once instead of on every recomposition.
+private val AUTO_DISMISS_OPTIONS = listOf(0, 1, 6, 12, 24, 48)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationSettingsScreen(
-    viewModel: SettingsViewModel,
-    onNavigateUp: () -> Unit
-) {
+fun NotificationSettingsScreen(viewModel: SettingsViewModel, onNavigateUp: () -> Unit) {
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
 
@@ -89,8 +98,29 @@ fun NotificationSettingsScreen(
         }
     }
 
-    val isOsNotificationsEnabled = remember {
-        androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+    // areNotificationsEnabled() is a binder call into system_server; caching it avoids one IPC per
+    // recomposition (the screen recomposes on every settings emission). Refreshed on resume so a
+    // change made in system settings is picked up when the user comes back.
+    var isOsNotificationsEnabled by remember {
+        mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isOsNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    fun openSystemNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            fallback.data = Uri.parse("package:${context.packageName}")
+            try {
+                context.startActivity(fallback)
+            } catch (_: Exception) {}
+        }
     }
 
     Scaffold(
@@ -127,30 +157,27 @@ fun NotificationSettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            if (settings.showNotifications || settings.showNewChangesetNotifications) {
+            val anyNotificationsEnabled =
+                settings.showNotifications || settings.showNewChangesetNotifications
+            if (anyNotificationsEnabled) {
                 if (!isOsNotificationsEnabled) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).clickable {
-                            val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            }
-                            try {
-                                context.startActivity(intent)
-                            } catch (_: Exception) {
-                                val fallback = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                fallback.data = android.net.Uri.parse("package:${context.packageName}")
-                                try { context.startActivity(fallback) } catch (_: Exception) {}
-                            }
+                            openSystemNotificationSettings()
                         }
                     ) {
-                        androidx.compose.foundation.layout.Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        Row(
+                            modifier = Modifier.padding(16.dp).defaultMinSize(minHeight = 72.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                            Icon(
+                                Icons.Default.Notifications,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 stringResource(R.string.os_notifications_disabled_warning),
@@ -162,30 +189,6 @@ fun NotificationSettingsScreen(
                 }
             }
 
-            FilledTonalButton(
-                onClick = {
-                    val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                        putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    }
-                    try {
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
-                        val fallback = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                        fallback.data = android.net.Uri.parse("package:${context.packageName}")
-                        try { context.startActivity(fallback) } catch (_: Exception) {}
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(bottom = 16.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.Build, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.open_system_settings_title))
-            }
-
             Text(
                 text = stringResource(R.string.notifications_screen_desc),
                 style = MaterialTheme.typography.bodyMedium,
@@ -193,9 +196,17 @@ fun NotificationSettingsScreen(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
+            Text(
+                text = stringResource(R.string.notif_section_users).uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+
             // Master Toggles
             SettingsToggleItem(
-                icon = Icons.Default.Notifications,
+                icon = Icons.Default.PersonAdd,
                 title = stringResource(R.string.new_mappers_notif_title),
                 description = stringResource(R.string.new_mappers_notif_desc),
                 checked = settings.showNotifications,
@@ -208,35 +219,11 @@ fun NotificationSettingsScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            // Rules below only run while the master toggle is on; their values stay saved.
+            AnimatedVisibility(visible = settings.showNotifications) {
+                Column(modifier = Modifier.padding(start = 16.dp)) {
+                    Spacer(modifier = Modifier.height(8.dp))
 
-            SettingsToggleItem(
-                icon = Icons.Default.Notifications,
-                title = stringResource(R.string.new_changesets_notif_title),
-                description = stringResource(R.string.new_changesets_notif_desc),
-                checked = settings.showNewChangesetNotifications,
-                onCheckedChange = { enabled ->
-                    if (enabled) {
-                        requestPermissionIfNeeded { viewModel.updateShowNewChangesetNotifications(true) }
-                    } else {
-                        viewModel.updateShowNewChangesetNotifications(false)
-                    }
-                }
-            )
-
-            AnimatedVisibility(visible = settings.showNotifications || settings.showNewChangesetNotifications) {
-                Column {
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Text(
-                        text = "REGOLE DI NOTIFICA",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-
-                    // Fine-grained Rules
                     SettingsToggleItem(
                         icon = Icons.Default.PersonAdd,
                         title = stringResource(R.string.notif_rule_any_user_title),
@@ -254,8 +241,38 @@ fun NotificationSettingsScreen(
                         checked = settings.notifyOnNewUserAreaActivity,
                         onCheckedChange = viewModel::updateNotifyOnNewUserAreaActivity
                     )
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = stringResource(R.string.notif_section_changesets).uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+
+            SettingsToggleItem(
+                icon = Icons.Default.Notifications,
+                title = stringResource(R.string.new_changesets_notif_title),
+                description = stringResource(R.string.new_changesets_notif_desc),
+                checked = settings.showNewChangesetNotifications,
+                onCheckedChange = { enabled ->
+                    if (enabled) {
+                        requestPermissionIfNeeded {
+                            viewModel.updateShowNewChangesetNotifications(true)
+                        }
+                    } else {
+                        viewModel.updateShowNewChangesetNotifications(false)
+                    }
+                }
+            )
+
+            AnimatedVisibility(visible = settings.showNewChangesetNotifications) {
+                Column(modifier = Modifier.padding(start = 16.dp)) {
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     SettingsToggleItem(
                         icon = Icons.Default.FilterList,
@@ -275,57 +292,27 @@ fun NotificationSettingsScreen(
                         onCheckedChange = viewModel::updateIndividualChangesetNotifications
                     )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    Text(
-                        text = stringResource(R.string.quiet_hours_title).uppercase(),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-
-                    SettingsToggleItem(
-                        icon = Icons.Default.Nightlight,
-                        title = stringResource(R.string.quiet_hours_title),
-                        description = stringResource(R.string.quiet_hours_desc),
-                        checked = settings.quietHoursEnabled,
-                        onCheckedChange = viewModel::updateQuietHoursEnabled
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Text(
-                        text = stringResource(R.string.exclude_editors_title).uppercase(),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-
-                    var filterQueryText by remember(settings.filterEditorQuery) {
+                    // Editor exclusions apply to changeset notifications only.
+                    // Not keyed on settings: the echoed DataStore value used to recreate this state
+                    // (and the text field) on every keystroke.
+                    var filterQueryText by remember {
                         mutableStateOf(settings.filterEditorQuery)
                     }
                     var isEditorDropdownExpanded by remember { mutableStateOf(false) }
-                    val editorTags by viewModel.knownEditorTags.collectAsState()
-                    val fallbackEditors = listOf("StreetComplete", "JOSM", "iD", "Vespucci", "Every Door", "Rapid", "Go Map!!", "OsmAnd", "Maps.me")
-                    
-                    val combinedSuggestions = remember(editorTags) {
-                        val parsed = editorTags.flatMap { tagJson ->
-                            val match = "\"created_by\":\"(.*?)\"".toRegex().find(tagJson)
-                            val createdBy = match?.groups?.get(1)?.value
-                            if (createdBy != null) {
-                                val base = createdBy.substringBefore("/").substringBefore(" ").trim()
-                                listOf(createdBy, base)
-                            } else emptyList()
-                        }
-                        (fallbackEditors + parsed).distinct().sorted()
-                    }
-                    
+                    // Suggestions are parsed once in the ViewModel; this is just the display list.
+                    val editorSuggestions by viewModel.editorSuggestions.collectAsState()
+
                     val currentWord = filterQueryText.substringAfterLast(",").trim()
-                    val filteredSuggestions = remember(currentWord, combinedSuggestions) {
-                        if (currentWord.isEmpty()) emptyList()
-                        else combinedSuggestions.filter { it.contains(currentWord, ignoreCase = true) }
+                    val filteredSuggestions = remember(currentWord, editorSuggestions) {
+                        if (currentWord.isEmpty()) {
+                            emptyList()
+                        } else {
+                            editorSuggestions
+                                .filter { it.contains(currentWord, ignoreCase = true) }
+                                .take(6)
+                        }
                     }
 
                     ExposedDropdownMenuBox(
@@ -348,16 +335,21 @@ fun NotificationSettingsScreen(
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp)
                         )
-                        
+
                         ExposedDropdownMenu(
                             expanded = isEditorDropdownExpanded && filteredSuggestions.isNotEmpty(),
                             onDismissRequest = { isEditorDropdownExpanded = false }
                         ) {
-                            filteredSuggestions.take(6).forEach { suggestion: String ->
+                            filteredSuggestions.forEach { suggestion: String ->
                                 DropdownMenuItem(
                                     text = { Text(suggestion) },
                                     onClick = {
-                                        val prefix = if (filterQueryText.contains(",")) filterQueryText.substringBeforeLast(",") + ", " else ""
+                                        val prefix = if (filterQueryText.contains(",")) {
+                                            filterQueryText.substringBeforeLast(",") +
+                                                ", "
+                                        } else {
+                                            ""
+                                        }
                                         filterQueryText = prefix + suggestion + ", "
                                         viewModel.updateFilterEditorQuery(filterQueryText)
                                         isEditorDropdownExpanded = false
@@ -366,6 +358,42 @@ fun NotificationSettingsScreen(
                             }
                         }
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            androidx.compose.material3.OutlinedButton(
+                onClick = { openSystemNotificationSettings() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.Settings, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.personalize_os_notifications_title))
+            }
+
+            AnimatedVisibility(visible = anyNotificationsEnabled) {
+                Column {
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Text(
+                        text = stringResource(R.string.notif_section_general).uppercase(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+
+                    SettingsToggleItem(
+                        icon = Icons.Default.Nightlight,
+                        title = stringResource(R.string.quiet_hours_title),
+                        description = stringResource(R.string.quiet_hours_desc),
+                        checked = settings.quietHoursEnabled,
+                        onCheckedChange = viewModel::updateQuietHoursEnabled
+                    )
 
                     Spacer(modifier = Modifier.height(20.dp))
 
@@ -377,16 +405,17 @@ fun NotificationSettingsScreen(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
 
-                    val options = listOf(0, 1, 6, 12, 24, 48)
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(options.size) { index ->
-                            val hours = options[index]
+                        items(AUTO_DISMISS_OPTIONS.size) { index ->
+                            val hours = AUTO_DISMISS_OPTIONS[index]
                             val label = when (hours) {
                                 0 -> stringResource(R.string.notification_auto_dismiss_never)
+
                                 1 -> stringResource(R.string.notification_auto_dismiss_hour)
+
                                 else -> stringResource(
                                     R.string.notification_auto_dismiss_hours,
                                     hours
@@ -404,29 +433,38 @@ fun NotificationSettingsScreen(
 
             if (BuildConfig.DEBUG) {
                 Spacer(modifier = Modifier.height(32.dp))
-                
+
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        androidx.compose.foundation.layout.Row(
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "STRUMENTI DI DEBUG",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.tertiary,
+                                color = MaterialTheme.colorScheme.tertiary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Surface(color = MaterialTheme.colorScheme.tertiary, shape = RoundedCornerShape(4.dp)) {
-                                Text("DEBUG", color = MaterialTheme.colorScheme.onTertiary, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiary,
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    "DEBUG",
+                                    color = MaterialTheme.colorScheme.onTertiary,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
-                        
+
                         Spacer(modifier = Modifier.height(16.dp))
-                        
+
                         FilledTonalButton(
                             onClick = { viewModel.sendTestNotification() },
                             modifier = Modifier

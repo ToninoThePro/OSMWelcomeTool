@@ -9,12 +9,13 @@ import com.antoninofaro.welcometool.data.entity.UserEntity
 import com.antoninofaro.welcometool.data.local.dao.UserDao
 import com.antoninofaro.welcometool.data.model.OsmChangeset
 import com.antoninofaro.welcometool.data.model.OsmUser
+import com.antoninofaro.welcometool.data.model.Result as ApiResult
+import com.antoninofaro.welcometool.data.network.interceptor.RateLimitException
 import com.antoninofaro.welcometool.data.repository.AppSettings
 import com.antoninofaro.welcometool.data.repository.NotifiedUserStorage
 import com.antoninofaro.welcometool.data.repository.OsmRepository
 import com.antoninofaro.welcometool.data.repository.SettingsRepository
 import com.antoninofaro.welcometool.data.repository.WelcomedUserStorage
-import com.antoninofaro.welcometool.data.network.interceptor.RateLimitException
 import com.antoninofaro.welcometool.domain.ChangesetSyncManager
 import com.antoninofaro.welcometool.domain.UserAnalyzer
 import com.antoninofaro.welcometool.utils.NetworkStats
@@ -27,7 +28,6 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
-import com.antoninofaro.welcometool.data.model.Result as ApiResult
 
 @HiltWorker
 class OsmSyncWorker @AssistedInject constructor(
@@ -78,8 +78,9 @@ class OsmSyncWorker @AssistedInject constructor(
                 Timber.w(e, "Room retention check failed")
             }
 
-            val hasNewChangesets = checkNewChangesets(allChangesets, settings)
+            // Mapper analysis runs first: it persists the newcomer flags used to filter changesets.
             checkNewMappers(allChangesets, settings)
+            val hasNewChangesets = checkNewChangesets(allChangesets, settings)
 
             Timber.i("Scan metrics: changesets=%d result=success", allChangesets.size)
 
@@ -135,20 +136,35 @@ class OsmSyncWorker @AssistedInject constructor(
                 settings.showNewChangesetNotifications &&
                 newChangesets.isNotEmpty()
             ) {
-                val excludedEditors = settings.filterEditorQuery.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+                val excludedEditors = settings.filterEditorQuery
+                    .split(",")
+                    .map { it.trim().lowercase() }
+                    .filter { it.isNotEmpty() }
                 val filteredChangesets = newChangesets.filter { cs ->
                     val tags = cs.tags?.toString()?.lowercase() ?: ""
                     val createdBy = cs.tags?.get("created_by")?.lowercase() ?: ""
-                    if (excludedEditors.isNotEmpty() && excludedEditors.any { tags.contains(it) || createdBy.contains(it) }) {
+                    if (excludedEditors.isNotEmpty() &&
+                        excludedEditors.any { tags.contains(it) || createdBy.contains(it) }
+                    ) {
                         return@filter false
                     }
                     true
                 }
 
-                if (filteredChangesets.isNotEmpty()) {
+                val notifiableChangesets = if (settings.notifyOnNoviceChangesetsOnly) {
+                    val noviceIds = userDao
+                        .getUsersByIdsChunked(filteredChangesets.mapTo(mutableSetOf()) { it.uid })
+                        .filter { it.isNewcomer }
+                        .mapTo(mutableSetOf()) { it.id }
+                    filteredChangesets.filter { it.uid in noviceIds }
+                } else {
+                    filteredChangesets
+                }
+
+                if (notifiableChangesets.isNotEmpty()) {
                     notificationHelper.createNotificationChannel()
                     notificationHelper.sendNewChangesetsNotification(
-                        newChangesets = filteredChangesets,
+                        newChangesets = notifiableChangesets,
                         individual = settings.individualChangesetNotifications,
                         autoDismissHours = settings.notificationAutoDismissHours,
                         quietHours = settings.quietHoursEnabled
@@ -166,11 +182,11 @@ class OsmSyncWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun checkNewMappers(
-        changesets: List<OsmChangeset>,
-        settings: AppSettings
-    ) {
-        if (!settings.showNotifications) {
+    private suspend fun checkNewMappers(changesets: List<OsmChangeset>, settings: AppSettings) {
+        // The novice filter for changesets needs the same analysis even if mapper alerts are off.
+        val needsNoviceClassification = settings.showNewChangesetNotifications &&
+            settings.notifyOnNoviceChangesetsOnly
+        if (!settings.showNotifications && !needsNoviceClassification) {
             Timber.d("Notifications disabled in settings")
             return
         }
@@ -199,6 +215,7 @@ class OsmSyncWorker @AssistedInject constructor(
         val changesetsByUid = changesets.groupBy { it.uid }
         val welcomedIds = welcomedUserStorage.getAllWelcomedIds()
         val newcomers = mutableListOf<Triple<Long, String, String>>()
+        val firstSightings = mutableListOf<Triple<Long, String, String>>()
         val newlyNotified = mutableSetOf<Long>()
         val usersToPersist = mutableListOf<UserEntity>()
 
@@ -212,10 +229,25 @@ class OsmSyncWorker @AssistedInject constructor(
                 isWelcomed = welcomedIds.contains(uid.toString())
             )
 
+            // "First sighting" means the profile was not persisted by an earlier sync. The initial
+            // scan (lastKnownId = 0) is the baseline, not a sighting.
+            val alertAsFirstSighting = settings.notifyOnFirstUserSighting &&
+                settings.lastKnownChangesetId != 0L &&
+                !cachedById.containsKey(uid)
+
+            when {
+                analysis.isNewcomer && settings.notifyOnNewUserAreaActivity -> {
+                    Timber.d("New mapper detected: ${user.displayName}")
+                    newcomers.add(Triple(uid, user.displayName, settings.defaultAreaName))
+                }
+
+                alertAsFirstSighting -> {
+                    firstSightings.add(Triple(uid, user.displayName, settings.defaultAreaName))
+                }
+            }
+
             if (analysis.isNewcomer) {
-                Timber.d("New mapper detected: ${user.displayName}")
                 newlyNotified.add(uid)
-                newcomers.add(Triple(uid, user.displayName, settings.defaultAreaName))
             }
 
             if (fetchedById.containsKey(uid)) {
@@ -223,25 +255,39 @@ class OsmSyncWorker @AssistedInject constructor(
                 val entity = user.toEntity(analysis)
                 val cached = cachedById[uid]
                 usersToPersist.add(
-                    if (cached == null) entity else entity.copy(
-                        osmchaLikes = cached.osmchaLikes,
-                        osmchaDislikes = cached.osmchaDislikes,
-                        osmchaLastChecked = cached.osmchaLastChecked,
-                        // users.json carries no blocks: keep what the detail fetch found
-                        blocksReceived = maxOf(cached.blocksReceived, entity.blocksReceived)
-                    )
+                    if (cached == null) {
+                        entity
+                    } else {
+                        entity.copy(
+                            osmchaLikes = cached.osmchaLikes,
+                            osmchaDislikes = cached.osmchaDislikes,
+                            osmchaLastChecked = cached.osmchaLastChecked,
+                            // users.json carries no blocks: keep what the detail fetch found
+                            blocksReceived = maxOf(cached.blocksReceived, entity.blocksReceived)
+                        )
+                    }
                 )
             }
         }
 
         if (usersToPersist.isNotEmpty()) userDao.insertUsers(usersToPersist)
 
-        if (newcomers.isNotEmpty()) {
-            notificationHelper.sendNewMapperNotification(
-                newcomers = newcomers,
-                autoDismissHours = settings.notificationAutoDismissHours,
-                quietHours = settings.quietHoursEnabled
-            )
+        if (settings.showNotifications) {
+            if (newcomers.isNotEmpty()) {
+                notificationHelper.sendNewMapperNotification(
+                    newcomers = newcomers,
+                    autoDismissHours = settings.notificationAutoDismissHours,
+                    quietHours = settings.quietHoursEnabled
+                )
+            }
+
+            if (firstSightings.isNotEmpty()) {
+                notificationHelper.sendFirstSightingNotification(
+                    users = firstSightings,
+                    autoDismissHours = settings.notificationAutoDismissHours,
+                    quietHours = settings.quietHoursEnabled
+                )
+            }
         }
 
         notifiedUserStorage.markAsNotifiedBatch(newlyNotified)

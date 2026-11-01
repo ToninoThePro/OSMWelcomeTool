@@ -62,7 +62,6 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 dynamicColor = settings.dynamicColor
             ) {
-
                 LaunchedEffect(
                     settings.isOnboardingCompleted,
                     settings.autoRefresh,
@@ -142,4 +141,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
