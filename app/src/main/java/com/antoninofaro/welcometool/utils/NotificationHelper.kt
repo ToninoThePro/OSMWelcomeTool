@@ -17,9 +17,9 @@ import com.antoninofaro.welcometool.MainActivity
 import com.antoninofaro.welcometool.R
 import com.antoninofaro.welcometool.data.model.OsmChangeset
 import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
-import timber.log.Timber
 
 @Singleton
 class NotificationHelper @Inject constructor(
@@ -136,6 +136,7 @@ class NotificationHelper @Inject constructor(
         autoDismissHours: Int,
         notificationManager: NotificationManagerCompat
     ) {
+        if (!checkNotificationPermission()) return
         changesets.take(10).forEach { cs ->
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
