@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
  * - Clears data properly
  */
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(application = android.app.Application::class)
 class SecureTokenStorageTest {
 
     private lateinit var context: Context

@@ -1,22 +1,26 @@
 # Gradle
 .gradle/
+.kotlin/
 /build/
-.gradle
-.opencode
+.kotlinc
 
 # Android Studio / IntelliJ IDEA
 *.iml
-/.idea/
 .idea/
 .DS_Store
 
-# Local properties
-/local.properties
+# Local properties and secrets
 local.properties
+*.jks
+*.keystore
+keystore.properties
 
 # Build output
 /captures
 /app/build/
+/app/release/
+*.apk
+*.aab
 
 # Native build
 .externalNativeBuild
@@ -32,14 +36,11 @@ local.properties
 # Stitch artifacts
 .artifacts/
 
-# Release build output
-/app/release/
-
-# Gradle properties (potrebbe contenere credenziali)
-# gradle.properties
-
-# Kotlin
-.kotlinc
-
 # Heap dumps
 *.hprof
+
+# Local AI / tooling scaffolding
+.opencode/
+.claude/
+.specify/
+.ignore

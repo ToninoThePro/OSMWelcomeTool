@@ -99,7 +99,22 @@ class NotificationHelper @Inject constructor(
         notificationManager.createNotificationChannel(channel)
     }
 
+    private fun checkNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ActivityCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                Timber.w("Missing POST_NOTIFICATIONS permission.")
+                return false
+            }
+        }
+        return true
+    }
+
     fun sendTestNotification() {
+        if (!checkNotificationPermission()) return
         val builder = NotificationCompat.Builder(context, TEST_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(context.getString(R.string.notif_test_title))
@@ -107,17 +122,6 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
 
         try {
-            if (Build.VERSION.SDK_INT >= 33) {
-                if (ActivityCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    Timber.w("Missing POST_NOTIFICATIONS permission for test notification")
-                    return
-                }
-            }
-
             with(NotificationManagerCompat.from(context)) {
                 notify(TEST_NOTIFICATION_ID, builder.build())
             }
@@ -126,69 +130,73 @@ class NotificationHelper @Inject constructor(
         }
     }
 
+    private fun sendIndividualChangesetNotifications(
+        changesets: List<OsmChangeset>,
+        channelId: String,
+        autoDismissHours: Int,
+        notificationManager: NotificationManagerCompat
+    ) {
+        changesets.take(10).forEach { cs ->
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                putExtra("DEEP_LINK_CHANGESET_ID", cs.id.toString())
+            }
+            val pendingIntent: PendingIntent = PendingIntent.getActivity(
+                context,
+                cs.id.toInt(),
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+            val comment = cs.tags?.get("comment")
+                ?: context.getString(R.string.no_comment_placeholder)
+
+            val builder = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_notif_changeset)
+                .setContentTitle(
+                    context.getString(
+                        R.string.notif_individual_changeset_title,
+                        cs.id
+                    )
+                )
+                .setContentText(
+                    context.getString(
+                        R.string.notif_individual_changeset_text,
+                        cs.user,
+                        comment
+                    )
+                )
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .setGroup(CHANGESET_GROUP)
+                // Only the summary alerts: 10 separate sounds would be unusable.
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+
+            if (autoDismissHours > 0) {
+                builder.setTimeoutSafe(autoDismissHours * 60 * 60 * 1000L)
+            }
+
+            notificationManager.notify(cs.id.toInt(), builder.build())
+        }
+    }
+
     fun sendNewChangesetsNotification(
         newChangesets: List<OsmChangeset>,
         individual: Boolean = false,
         autoDismissHours: Int = 0
     ) {
+        if (!checkNotificationPermission()) return
         val channelId = CHANNEL_ID
         try {
-            if (Build.VERSION.SDK_INT >= 33) {
-                if (ActivityCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    Timber.w("Missing POST_NOTIFICATIONS permission. Notification not sent.")
-                    return
-                }
-            }
-
             val notificationManager = NotificationManagerCompat.from(context)
 
             if (individual) {
-                newChangesets.take(10).forEach { cs ->
-                    val intent = Intent(context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        putExtra("DEEP_LINK_CHANGESET_ID", cs.id.toString())
-                    }
-                    val pendingIntent: PendingIntent = PendingIntent.getActivity(
-                        context,
-                        cs.id.toInt(),
-                        intent,
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                    )
-
-                    val comment = cs.tags?.get("comment")
-                        ?: context.getString(R.string.no_comment_placeholder)
-
-                    val builder = NotificationCompat.Builder(context, channelId)
-                        .setSmallIcon(R.drawable.ic_notif_changeset)
-                        .setContentTitle(
-                            context.getString(
-                                R.string.notif_individual_changeset_title,
-                                cs.id
-                            )
-                        )
-                        .setContentText(
-                            context.getString(
-                                R.string.notif_individual_changeset_text,
-                                cs.user,
-                                comment
-                            )
-                        )
-                        .setContentIntent(pendingIntent)
-                        .setAutoCancel(true)
-                        .setGroup(CHANGESET_GROUP)
-                        // Only the summary alerts: 10 separate sounds would be unusable.
-                        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
-
-                    if (autoDismissHours > 0) {
-                        builder.setTimeoutSafe(autoDismissHours * 60 * 60 * 1000L)
-                    }
-
-                    notificationManager.notify(cs.id.toInt(), builder.build())
-                }
+                sendIndividualChangesetNotifications(
+                    newChangesets,
+                    channelId,
+                    autoDismissHours,
+                    notificationManager
+                )
             }
 
             val intent = Intent(context, MainActivity::class.java).apply {
@@ -301,18 +309,7 @@ class NotificationHelper @Inject constructor(
         @StringRes pluralTextRes: Int,
         @StringRes contentTitleRes: Int
     ) {
-        if (users.isEmpty()) return
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (ActivityCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                Timber.w("Missing POST_NOTIFICATIONS permission. Notification not sent.")
-                return
-            }
-        }
+        if (users.isEmpty() || !checkNotificationPermission()) return
 
         val areaName = users.first().third
         if (users.size == 1) {
